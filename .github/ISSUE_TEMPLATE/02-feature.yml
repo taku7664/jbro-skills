@@ -1,0 +1,35 @@
+name: 기능 요청
+description: 해결할 문제와 원하는 결과를 제안합니다.
+title: "[기능] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 해결할 문제
+      description: 누가 어떤 상황에서 불편을 겪나요?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 원하는 결과
+      description: 사용자가 무엇을 할 수 있어야 하나요?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 기준
+      description: 결과를 확인할 수 있는 동작을 항목별로 적어 주세요.
+      placeholder: |
+        - [ ] 확인할 동작 1
+        - [ ] 확인할 동작 2
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: 참고 자료·제약
+      description: 관련 화면, 문서, 기존 동작이나 제약이 있으면 적어 주세요.
+    validations:
+      required: false

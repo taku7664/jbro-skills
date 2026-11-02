@@ -1,0 +1,44 @@
+name: 버그 신고
+description: 재현할 수 있는 잘못된 동작을 알립니다.
+title: "[버그] "
+body:
+  - type: textarea
+    id: actual
+    attributes:
+      label: 실제 동작
+      description: 어떤 상황에서 무엇이 잘못됐는지 적어 주세요.
+      placeholder: 무엇을 했고 어떤 결과가 나왔나요?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대한 동작
+      description: 같은 상황에서 원래 어떻게 동작해야 하나요?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 재현 방법
+      description: 다른 사람이 같은 문제를 확인할 수 있도록 순서대로 적어 주세요.
+      placeholder: |
+        1. …
+        2. …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 환경
+      description: 재현에 영향을 주는 버전, 운영체제, 설정만 적어 주세요.
+    validations:
+      required: false
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 참고 자료
+      description: 오류 메시지, 로그, 화면 또는 관련 이슈를 첨부해 주세요. 비밀값은 제외해 주세요.
+    validations:
+      required: false
