@@ -7,6 +7,7 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 - `plugin.json`: 플러그인 식별 정보와 셋업 스킬 연결
 - `skills/setup/SKILL.md`: 기존 전역 지침을 검토하고 이전하는 절차
 - `templates/AGENTS.md`: 공통 지침과 빈 사용자 설정·개선 지침
+- `templates/MISTAKES.template.md`: 전역 지침과 함께 설치할 실수 기록 양식
 
 현재 셋업 스킬은 절차 안내입니다. 자동 마이그레이션 명령, 훅, MCP 서버는 아직 없습니다. 플러그인을 설치해도 전역 `AGENTS.md`가 자동으로 바뀌지 않습니다.
 
