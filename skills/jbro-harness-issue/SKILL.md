@@ -1,5 +1,5 @@
 ---
-name: my-issue-verify
+name: jbro-harness-issue
 description: 이슈 만들어, 이슈 올려, 버그 신고, 기능 요청, 이슈 등록 요청에 사용합니다. 이슈 게시 직전 제목·본문·기존 이슈 중복 여부를 확인합니다. 단순 이슈 초안 작성에는 사용하지 않습니다.
 ---
 

@@ -11,8 +11,8 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 - `.githooks/commit-msg`: 이 저장소의 커밋 제목 형식 검사
 - `.github/ISSUE_TEMPLATE/`: 버그 신고와 기능 요청 양식
 - `.github/pull_request_template.md`: What·Why·How·Opinion PR 본문 양식
-- `skills/my-pr-verify/`: 코드 리뷰·엣지 테스트·실사용 테스트를 분리한 PR 검증 스킬
-- `skills/my-issue-verify/`: 이슈 제목·필수 본문·중복 여부를 확인하는 게시 전 스킬
+- `skills/jbro-harness-pr/`: 코드 리뷰·엣지 테스트·실사용 테스트를 분리한 PR 검증 스킬
+- `skills/jbro-harness-issue/`: 이슈 제목·필수 본문·중복 여부를 확인하는 게시 전 스킬
 
 현재 셋업 스킬은 절차 안내입니다. 자동 마이그레이션 명령, 플러그인 훅, MCP 서버는 아직 없습니다. 플러그인을 설치해도 전역 `AGENTS.md`가 자동으로 바뀌지 않습니다.
 
@@ -26,13 +26,13 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 
 버그 신고와 기능 요청을 분리했습니다. 제목은 커밋처럼 `종류: 내용`으로 적습니다. 버그는 `bug: 잘못된 접두어로 커밋이 통과함`, 기능 요청은 `feat: 전역 지침 이전 결과를 미리 보여 줌`처럼 씁니다. 양식을 선택하면 접두어가 미리 채워지지만, GitHub 양식만으로 제목 형식을 강제하지는 않습니다. 버그에는 실제·기대 동작과 재현 방법을, 기능 요청에는 해결할 문제·원하는 결과·완료 기준을 필수로 받습니다.
 
-에이전트가 이슈를 게시할 때는 `my-issue-verify`로 같은 저장소의 기존 이슈를 검색하고, 게시할 제목·본문에 `node skills/my-issue-verify/scripts/verify-issue.js --title "<제목>" --body-file <본문 파일>`을 실행합니다. 스크립트는 필수 칸을 확인하며 중복 검색이나 내용의 사실성은 판정하지 않습니다.
+에이전트가 이슈를 게시할 때는 `jbro-harness-issue`로 같은 저장소의 기존 이슈를 검색하고, 게시할 제목·본문에 `node skills/jbro-harness-issue/scripts/verify-issue.js --title "<제목>" --body-file <본문 파일>`을 실행합니다. 스크립트는 필수 칸을 확인하며 중복 검색이나 내용의 사실성은 판정하지 않습니다.
 
 ## PR 양식과 검증
 
-PR 제목도 커밋과 같은 `feat`, `fix`, `refactor`, `chore`, `docs`의 `종류: 내용` 형식을 사용합니다. PR 본문은 What·Why·How·Opinion으로 작성합니다. `my-pr-verify` 스킬은 변경 지도부터 코드 리뷰·엣지 테스트·실사용 테스트까지 각각의 근거와 통과 여부를 기록합니다. 화면이 없는 프로젝트는 CLI·API·라이브러리·문서의 공개 사용 경로로 실사용 단계를 진행합니다.
+PR 제목도 커밋과 같은 `feat`, `fix`, `refactor`, `chore`, `docs`의 `종류: 내용` 형식을 사용합니다. PR 본문은 What·Why·How·Opinion으로 작성합니다. `jbro-harness-pr` 스킬은 변경 지도부터 코드 리뷰·엣지 테스트·실사용 테스트까지 각각의 근거와 통과 여부를 기록합니다. 화면이 없는 프로젝트는 CLI·API·라이브러리·문서의 공개 사용 경로로 실사용 단계를 진행합니다.
 
-에이전트가 PR을 생성·게시할 때는 배포용 `AGENTS.md` 지침에 따라 게시 직전에 `my-pr-verify`를 실행합니다. 보고서는 `skills/my-pr-verify/templates/report.md`를 복사해 작성하고 `node skills/my-pr-verify/scripts/verify-status.js <보고서 경로>`로 구조·ID 대응·UI 캡처 경로를 검사합니다. 검사가 실패하거나 검증 뒤 diff가 바뀌면 게시 전에 다시 확인합니다. 이 검사는 실제 검증 내용의 정확성까지 판단하지 않습니다. 사람이 GitHub에서 직접 여는 PR에는 이 스킬이 자동 실행되지 않습니다.
+에이전트가 PR을 생성·게시할 때는 배포용 `AGENTS.md` 지침에 따라 게시 직전에 `jbro-harness-pr`을 실행합니다. 보고서는 `skills/jbro-harness-pr/templates/report.md`를 복사해 작성하고 `node skills/jbro-harness-pr/scripts/verify-status.js <보고서 경로>`로 구조·ID 대응·UI 캡처 경로를 검사합니다. 검사가 실패하거나 검증 뒤 diff가 바뀌면 게시 전에 다시 확인합니다. 이 검사는 실제 검증 내용의 정확성까지 판단하지 않습니다. 사람이 GitHub에서 직접 여는 PR에는 이 스킬이 자동 실행되지 않습니다.
 
 ## 배포 방향
 

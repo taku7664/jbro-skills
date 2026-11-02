@@ -1,5 +1,5 @@
 ---
-name: my-pr-verify
+name: jbro-harness-pr
 description: PR 만들어, PR 올려, PR 게시, PR 전 점검, 하네스 돌려, 엣지 테스트, 적대적 테스트 요청에 사용합니다. PR 게시 직전 코드·예외·실사용 경로를 검증하고 W2HO 본문 근거를 정리합니다. 단순 PR 문구 작성에는 사용하지 않습니다.
 ---
 
