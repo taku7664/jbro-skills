@@ -1,6 +1,6 @@
 name: 버그 신고
 description: 재현할 수 있는 잘못된 동작을 알립니다.
-title: "[버그] "
+title: "bug: "
 body:
   - type: textarea
     id: actual

@@ -1,6 +1,6 @@
 name: 기능 요청
 description: 해결할 문제와 원하는 결과를 제안합니다.
-title: "[기능] "
+title: "feat: "
 body:
   - type: textarea
     id: problem
