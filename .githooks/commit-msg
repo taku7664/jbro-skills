@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+message_file=$1
+subject=$(sed -n '1p' "$message_file" | tr -d '\r')
+
+case "$subject" in
+    feat:\ *|fix:\ *|refactor:\ *|chore:\ *|docs:\ *) ;;
+    *)
+        printf '%s\n' '커밋 제목은 feat, fix, refactor, chore, docs 중 하나와 ": "로 시작하세요.' >&2
+        exit 1
+        ;;
+esac
+
+summary=${subject#*: }
+if [ -z "$summary" ]; then
+    printf '%s\n' '접두어 뒤에 변경 내용을 적으세요.' >&2
+    exit 1
+fi
+
+case "$summary" in
+    *.)
+        printf '%s\n' '커밋 제목 끝에 마침표를 붙이지 마세요.' >&2
+        exit 1
+        ;;
+esac
