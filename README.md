@@ -29,7 +29,7 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 
 PR 제목도 커밋과 같은 `feat`, `fix`, `refactor`, `chore`, `docs`의 `종류: 내용` 형식을 사용합니다. PR 본문은 What·Why·How·Opinion으로 작성합니다. `my-pr-verify` 스킬은 변경 지도부터 코드 리뷰·엣지 테스트·실사용 테스트까지 각각의 근거와 통과 여부를 기록합니다. 화면이 없는 프로젝트는 CLI·API·라이브러리·문서의 공개 사용 경로로 실사용 단계를 진행합니다.
 
-보고서는 `skills/my-pr-verify/templates/report.md`를 복사해 작성하고 `node skills/my-pr-verify/scripts/verify-status.js <보고서 경로>`로 구조·ID 대응·UI 캡처 경로를 검사할 수 있습니다. 이 검사는 실제 검증 내용의 정확성까지 판단하지 않습니다. 이슈·PR 이벤트에 연결하는 자동 검사는 아직 없습니다. Git은 이슈·PR 이벤트를 훅으로 제공하지 않으므로 해당 서비스의 이벤트 연동이 필요합니다.
+에이전트가 PR을 생성·게시할 때는 배포용 `AGENTS.md` 지침에 따라 게시 직전에 `my-pr-verify`를 실행합니다. 보고서는 `skills/my-pr-verify/templates/report.md`를 복사해 작성하고 `node skills/my-pr-verify/scripts/verify-status.js <보고서 경로>`로 구조·ID 대응·UI 캡처 경로를 검사합니다. 검사가 실패하거나 검증 뒤 diff가 바뀌면 게시 전에 다시 확인합니다. 이 검사는 실제 검증 내용의 정확성까지 판단하지 않습니다. 사람이 GitHub에서 직접 여는 PR에는 이 스킬이 자동 실행되지 않습니다.
 
 ## 배포 방향
 
