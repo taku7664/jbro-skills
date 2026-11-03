@@ -14,6 +14,8 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 - `skills/jbro-harness-pr/`: 코드 리뷰·엣지 테스트·실사용 테스트를 분리한 PR 검증 스킬
 - `skills/jbro-harness-issue/`: 이슈 제목·필수 본문·중복 여부를 확인하는 게시 전 스킬
 - `hooks/`: 전역 `AGENTS.md`에 대한 에이전트의 직접 수정 호출을 막는 선택형 Codex 훅
+- `claude/`: 같은 기능의 Claude Code 플러그인 (아래 「Claude Code」 참고)
+- `.claude-plugin/marketplace.json`: Claude Code에서 이 저장소를 마켓플레이스로 추가할 때 읽는 목록
 
 현재 셋업 스킬은 절차 안내입니다. 자동 마이그레이션 명령과 MCP 서버는 아직 없습니다. 플러그인을 설치해도 전역 `AGENTS.md`가 자동으로 바뀌지 않습니다.
 
@@ -48,3 +50,28 @@ PR 제목도 커밋과 같은 `feat`, `fix`, `refactor`, `chore`, `docs`의 `종
 우선 Codex 데스크톱에서 수동으로 설치하는 플러그인을 목표로 합니다. 플러그인 훅은 실제 용도가 정해진 뒤 별도로 추가하고, 사용자가 해당 정의를 검토해 신뢰하도록 합니다. 공개 플러그인 디렉터리 배포가 필요해지면 플러그인 훅 없는 구성을 따로 검토합니다.
 
 기존 지침 이전 도구는 원본 백업, 중복·명백한 충돌의 자동 정리, 변경 미리보기, 모호한 충돌의 사용자 검토, 반복 실행 시 중복 방지를 갖춘 뒤 제공합니다.
+
+## Claude Code
+
+`claude/`는 Claude Code 전용 플러그인입니다. Codex용 파일은 그대로 두고 따로 둡니다. Claude Code는 플러그인을 캐시 폴더에 복사해 설치하므로, 스킬의 검사 스크립트와 템플릿도 `claude/` 안에 사본으로 들어 있습니다. 공용 스크립트를 고치면 두 사본을 함께 고칩니다.
+
+| Codex | Claude Code |
+| --- | --- |
+| `plugin.json` | `claude/.claude-plugin/plugin.json` |
+| `skills/setup` (전역 `AGENTS.md`) | `claude/skills/setup` (전역 `CLAUDE.md`, 사용자가 `/jbro-harness:setup`으로만 실행) |
+| `skills/jbro-harness-pr`, `skills/jbro-harness-issue` | `claude/skills/` 아래 같은 이름 (`/jbro-harness:jbro-harness-pr`, `/jbro-harness:jbro-harness-issue`) |
+| `templates/AGENTS.md` | `claude/templates/CLAUDE.md` |
+| `hooks/hooks.json` (`~/.codex/AGENTS.md` 보호) | `claude/hooks/protect-global-instructions.settings.json` (`~/.claude/CLAUDE.md` 보호, 예시) |
+
+설치는 Claude Code에서 다음 순서로 합니다.
+
+```
+/plugin marketplace add taku7664/jbro-harness
+/plugin install jbro-harness@jbro-harness
+```
+
+로컬 클론에서 시험할 때는 `claude --plugin-dir <클론 경로>/claude`로 띄웁니다. 플러그인을 켜도 전역 `CLAUDE.md`는 바뀌지 않습니다. 지침 이전은 `/jbro-harness:setup`을 실행했을 때만 진행합니다.
+
+보호 훅은 플러그인에 자동 등록하지 않습니다. Claude Code는 플러그인의 `hooks/hooks.json`을 켜는 즉시 적용하므로, 선택형으로 두려고 파일 이름을 바꿔 예시로만 둡니다. 쓰려면 `~/.claude/settings.json`의 `hooks.PreToolUse`에 예시 항목을 추가하고 명령 경로를 클론 경로로 바꿉니다. Codex 훅과 달리 Edit·Write 같은 파일 도구는 대상 경로만 봅니다. 그래서 전역 경로를 본문에 언급만 하는 문서는 막지 않습니다. 셸 명령은 명령 전체를 보고 단순 조회만 통과시킵니다. 스크립트를 거치는 간접 쓰기는 놓칠 수 있습니다.
+
+테스트는 `node --test claude/hooks/*.test.js claude/skills/*/scripts/*.test.js`로 돌립니다.
