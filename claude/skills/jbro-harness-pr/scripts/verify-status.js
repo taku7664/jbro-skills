@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SECTIONS = ['변경 지도', '코드 리뷰', '엣지 테스트', '실사용 테스트'];
+const MAP_HEADER = ['ID', '종류', '대상', '방식', '근거'];
+const STAGE_HEADER = ['ID', '판정', '확인 내용', '근거', '캡처'];
+const FINDING_HEADER = ['위치', '문제', '근거', '필수/권장', '조치·판단'];
+const SURFACES = new Set(['UI', 'CLI', 'API', '라이브러리', '문서', '기타']);
+const KINDS = new Set(['사용', 'API', '오류', '기타']);
+
+function cells(line) {
+  if (!line.startsWith('|') || !line.endsWith('|')) return null;
+  return line.slice(1, -1).split('|').map((cell) => cell.trim());
+}
+
+function table(source, section, header, errors) {
+  const heading = `## ${section}`;
+  const lines = source.replace(/\r\n/g, '\n').split('\n');
+  const start = lines.findIndex((line) => line.trim() === heading);
+  if (start < 0) {
+    errors.push(`${heading} 칸이 없습니다.`);
+    return [];
+  }
+  const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+  const body = lines.slice(start + 1, end < 0 ? undefined : end);
+  const rows = body.filter((line) => line.trim().startsWith('|')).map((line) => cells(line.trim()));
+  if (rows.length < 3 || rows[0]?.join('|') !== header.join('|')) {
+    errors.push(`${heading} 표의 머리글이나 내용이 양식과 다릅니다.`);
+    return [];
+  }
+  if (!rows[1] || rows[1].length !== header.length || !rows[1].every((cell) => /^:?-{3,}:?$/.test(cell))) {
+    errors.push(`${heading} 표의 구분선이 잘못됐습니다.`);
+    return [];
+  }
+  const data = rows.slice(2);
+  data.forEach((row, index) => {
+    if (!row || row.length !== header.length) errors.push(`${heading}의 ${index + 1}번째 행 열 개수가 다릅니다.`);
+  });
+  return data.filter((row) => row && row.length === header.length).map((row) => Object.fromEntries(header.map((key, index) => [key, row[index]])));
+}
+
+function meaningful(value) {
+  return Boolean(value && value !== '-' && !/^(?:미작성|TODO|파일:줄|변경된 공개 사용 경로)$/.test(value));
+}
+
+function validateReport(source, options = {}) {
+  const errors = [];
+  const reportPath = options.reportPath || process.cwd();
+  const fileExists = options.fileExists || fs.existsSync;
+  const map = table(source, SECTIONS[0], MAP_HEADER, errors);
+  const stages = SECTIONS.slice(1).map((name) => ({name, rows: table(source, name, STAGE_HEADER, errors)}));
+  const findings = table(source, '지적과 검토 의견', FINDING_HEADER, errors);
+  const ids = new Map();
+
+  for (const row of map) {
+    const id = row.ID;
+    if (!/^[A-Z][1-9][0-9]*$/.test(id)) errors.push(`변경 지도 ID '${id}'는 M1처럼 적으세요.`);
+    if (ids.has(id)) errors.push(`변경 지도 ID '${id}'가 중복됐습니다.`);
+    ids.set(id, row);
+    if (!KINDS.has(row['종류'])) errors.push(`${id}: 종류를 사용·API·오류·기타 중에서 고르세요.`);
+    if (!SURFACES.has(row['방식'])) errors.push(`${id}: 방식을 UI·CLI·API·라이브러리·문서·기타 중에서 고르세요.`);
+    if (!meaningful(row['대상']) || !meaningful(row['근거'])) errors.push(`${id}: 대상과 변경 근거를 실제 값으로 적으세요.`);
+  }
+
+  for (const {name, rows} of stages) {
+    const seen = new Set();
+    for (const row of rows) {
+      const id = row.ID;
+      if (!ids.has(id)) errors.push(`${name}: 지도에 없는 ID '${id}'가 있습니다.`);
+      if (seen.has(id) && name !== '실사용 테스트') errors.push(`${name}: ID '${id}'가 중복됐습니다.`);
+      seen.add(id);
+      if (!['통과', '해당 없음'].includes(row['판정'])) errors.push(`${name} ${id}: 통과 또는 이유를 적은 해당 없음이어야 다음 단계로 갈 수 있습니다.`);
+      if (!meaningful(row['확인 내용'])) errors.push(`${name} ${id}: 확인 내용이나 해당 없음의 이유를 적으세요.`);
+      if (row['판정'] === '통과' && !meaningful(row['근거'])) errors.push(`${name} ${id}: 통과 근거를 적으세요.`);
+      if (row['판정'] === '해당 없음' && row['확인 내용'].length < 8) errors.push(`${name} ${id}: 해당 없음의 이유를 구체적으로 적으세요.`);
+
+      const capture = row['캡처'];
+      if (name === '실사용 테스트' && row['판정'] === '통과' && ids.get(id)?.['방식'] === 'UI' && !meaningful(capture)) {
+        errors.push(`${name} ${id}: UI 사용 경로의 캡처가 없습니다.`);
+      }
+      if (meaningful(capture)) {
+        const artifact = path.isAbsolute(capture) ? capture : path.resolve(path.dirname(reportPath), capture);
+        if (!fileExists(artifact)) errors.push(`${name} ${id}: 캡처 파일을 찾을 수 없습니다: ${capture}`);
+      }
+    }
+    for (const id of ids.keys()) {
+      if (!seen.has(id)) errors.push(`${name}: 지도 ID '${id}'의 판정이 없습니다.`);
+    }
+  }
+
+  for (const finding of findings) {
+    if (finding['필수/권장'] === '필수' && !/^해결:/.test(finding['조치·판단'])) {
+      errors.push(`필수 지적 '${finding['문제']}'의 해결 근거를 '해결: ...'로 기록하세요.`);
+    }
+  }
+
+  return {ok: errors.length === 0, errors, counts: {map: map.length, stages: stages.map(({name, rows}) => [name, rows.length])}};
+}
+
+if (require.main === module) {
+  const reportPath = process.argv[2];
+  if (!reportPath) {
+    console.error('사용법: node verify-status.js <보고서 경로>');
+    process.exitCode = 2;
+  } else {
+    try {
+      const result = validateReport(fs.readFileSync(reportPath, 'utf8'), {reportPath: path.resolve(reportPath)});
+      if (result.ok) console.log(`검증 기록 구조 통과: 변경 지도 ${result.counts.map}건, 세 단계 모두 판정됨`);
+      else {
+        result.errors.forEach((error) => console.error(`- ${error}`));
+        process.exitCode = 1;
+      }
+    } catch (error) {
+      console.error(`보고서를 읽지 못했습니다: ${error.message}`);
+      process.exitCode = 2;
+    }
+  }
+}
+
+module.exports = {validateReport};

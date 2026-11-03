@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"<jbro-harness 클론 경로>/claude/hooks/protect-global-instructions.js\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
