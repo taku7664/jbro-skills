@@ -1,6 +1,6 @@
 {
   "name": "jbro-harness",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "공통 지침 이전과 이슈·PR 게시 전 검증을 제공하는 Claude Code 플러그인",
   "author": {
     "name": "PPAK_JU"
