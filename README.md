@@ -75,3 +75,5 @@ PR 제목도 커밋과 같은 `feat`, `fix`, `refactor`, `chore`, `docs`의 `종
 보호 훅은 플러그인에 자동 등록하지 않습니다. Claude Code는 플러그인의 `hooks/hooks.json`을 켜는 즉시 적용하므로, 선택형으로 두려고 파일 이름을 바꿔 예시로만 둡니다. 쓰려면 `~/.claude/settings.json`의 `hooks.PreToolUse`에 예시 항목을 추가하고 명령 경로를 클론 경로로 바꿉니다. Codex 훅과 달리 Edit·Write 같은 파일 도구는 대상 경로만 봅니다. 그래서 전역 경로를 본문에 언급만 하는 문서는 막지 않습니다. 셸 명령은 명령 전체를 보고 단순 조회만 통과시킵니다. 스크립트를 거치는 간접 쓰기는 놓칠 수 있습니다.
 
 테스트는 `node --test claude/hooks/*.test.js claude/skills/*/scripts/*.test.js`로 돌립니다.
+
+`claude/` 안의 파일을 바꾸면 `claude/.claude-plugin/plugin.json`과 `.claude-plugin/marketplace.json`의 버전을 함께 올립니다. 버전이 같으면 `claude plugin update`가 새 내용을 받지 않습니다.
