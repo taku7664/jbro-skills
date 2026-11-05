@@ -1,0 +1,17 @@
+{
+  "name": "jbro-harness",
+  "owner": {
+    "name": "PPAK_JU"
+  },
+  "metadata": {
+    "description": "jbro-harness의 Claude Code 플러그인 배포처"
+  },
+  "plugins": [
+    {
+      "name": "jbro-harness",
+      "source": "./claude",
+      "description": "공통 지침 이전과 이슈·PR 게시 전 검증을 제공하는 Claude Code 플러그인",
+      "version": "0.1.2"
+    }
+  ]
+}
