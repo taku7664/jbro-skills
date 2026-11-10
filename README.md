@@ -7,7 +7,7 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 - `plugin.json`: 플러그인 식별 정보와 셋업 스킬 연결
 - `skills/setup/SKILL.md`: 기존 전역 지침을 검토하고 이전하는 절차
 - `templates/AGENTS.md`: 공통 지침과 빈 사용자 설정·개선 지침
-- `templates/MISTAKES.template.md`: 전역 지침과 함께 설치할 실수 기록 양식
+- `templates/MISTAKES.template.md`: 전역에 설치하고 프로젝트 기록에도 쓰는 실수 기록 양식
 - `.githooks/commit-msg`: 이 저장소의 커밋 제목 형식 검사
 - `.github/ISSUE_TEMPLATE/`: 버그 신고와 기능 요청 양식
 - `.github/pull_request_template.md`: What·Why·How·Opinion PR 본문 양식
@@ -17,6 +17,12 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 - `.claude-plugin/marketplace.json`: Claude Code에서 이 저장소를 마켓플레이스로 추가할 때 읽는 목록
 
 현재 셋업 스킬은 절차 안내입니다. 자동 마이그레이션 명령과 MCP 서버는 아직 없습니다. 플러그인을 설치해도 전역 `AGENTS.md`가 자동으로 바뀌지 않습니다.
+
+## 실수 기록 위치
+
+프로젝트의 코드·자료·도구·절차에 묶인 사건은 해당 작업 트리의 Git 루트 `MISTAKES.md`에, 여러 프로젝트에 적용되는 판단·소통·권한 오류는 전역 지침 폴더의 `MISTAKES.md`에 기록합니다. 프로젝트 파일이 없으면 첫 기록을 승인받은 뒤 만듭니다. 기존 기록은 자동으로 옮기거나 덮어쓰지 않습니다.
+
+같은 문제가 반복되면 기록과 실행 근거를 대조해 원인이 같은지 확인합니다. 방지책은 코드·테스트·문서·훅·지침 중에서 고릅니다. 프로젝트 지침이나 전역 개선 지침은 기록 승인만으로 수정하지 않고, 사용자가 별도로 지침 수정을 요청할 때 반영합니다.
 
 ## Git 훅
 
