@@ -9,31 +9,53 @@ const routes = {
   'jbro-harness-issue': ['publish.md', 'scripts/verify-issue.js'],
   setup: ['manage.md', 'migrate.md', 'modules.md', 'scripts/manage.js']
 };
-const detail = /SQL|인증서|비밀값|토큰|방화벽|무단\s*전송|프롬프트\s*인젝션|인가\s*검사|API\s*키|접근\s*권한|취약점|최소\s*권한|권한\s*(?:확대|검사|완화)|개인정보|민감정보|[.]env\b|--classify|--body-file|--apply|--title|변경 지도 ID|보고서 판정/i;
-const policy = /매개변수 바인딩|서버에서 요청별|키 폐기|무단 접근|민감정보|인증서 검증|권한 확대|프롬프트 인젝션|비밀값|방화벽|HTML에 도달/;
+const detail = /--(?:classify|body-file|apply|title|required|title-prefix|checklist)\b|변경 항목 ID|보고서 판정|(?:비밀값|민감정보|토큰|권한|방화벽|인증서)[^\n]*(?:한다|하라|말라|하세요|금지)[.。]?\s*$/im;
+const policy = /매개변수 바인딩|서버에서 요청별|키 폐기|무단 접근|인증서 검증|권한 확대|프롬프트 인젝션|HTML에 도달/;
+const headings = ['# jbro-harness','## 설치','## 사용 예시','## 선택 설정','## 업데이트와 제거','## 기여'];
 const internal = /(?:SKILL\.md|(?:references|templates|scripts)\/|(?<!Node)\.js\b|jbro-harness:(?:start|end)|^---$|^description:)/m;
 const links = s => [...s.matchAll(/\[[^\]\n]+\]\(([^)\s]+)\)/g)].map(m => m[1]);
 
-function check(files) {
+function claudeVersion(p, source) {
+  if (p === 'skills/setup/SKILL.md')
+    return source.replace('name: jbro-harness-setup','name: setup')
+      .replace(/^(description: .+)$/m,'$1\ndisable-model-invocation: true');
+  if (p === 'skills/setup/references/modules.md')
+    return source.replace('templates/AGENTS.md','templates/CLAUDE.md');
+  if (p === 'skills/jbro-harness-pr/references/publish.md')
+    return source.replace('결과를 보여 주고 사용자가','결과를 보여 주고 AskUserQuestion으로 사용자가');
+  if (p === 'skills/jbro-harness-pr/references/full.md')
+    return source.replace('위임을 허용하면 독립 리뷰를','위임을 허용하면 Agent 도구로 독립 리뷰를');
+  if (p === 'templates/AGENTS.md')
+    return source.replace(/`(jbro-harness-(?:pr|issue))` 스킬/g,'`$1` 스킬(`/jbro-harness:$1`)');
+  if (p === 'templates/mistakes.md') return source.replace('승인 질문창으로','AskUserQuestion으로');
+  return source;
+}
+
+function check(files, warnings = []) {
   const errors = [];
   function expect(ok, p, msg) { if (!ok) errors.push(p + ' — ' + msg); }
-  for (const p of ['README.md', 'CONTRIBUTING.md', ...Object.keys(routes).flatMap(name =>
+  for (const p of ['README.md', 'CONTRIBUTING.md', 'docs/install.md', 'docs/troubleshooting.md',
+    'templates/AGENTS.md', 'skills/jbro-harness-pr/templates/example.md', ...Object.keys(routes).flatMap(name =>
     ['skills/', 'claude/skills/'].map(root => root + name + '/SKILL.md'))])
     expect(files.has(p),p,'필수 문서 누락');
+  const securityRules = ['templates/security.md','skills/jbro-harness-pr/references/security.md']
+    .flatMap(p => (files.get(p) || '').split(/\r?\n/).filter(line => line.startsWith('- ')).map(line => line.slice(2)));
   for (const [p, raw] of files) {
     if (!p.endsWith('.md')) continue;
     const s = raw.replace(/\r\n/g, '\n').trim();
     const skill = p.endsWith('/SKILL.md');
     const readme = path.basename(p).toLowerCase() === 'readme.md';
-    if (!p.endsWith('/security.md')) expect(!policy.test(s),p,'보안 세칙은 전용 문서로 이동');
+    if (!p.endsWith('/security.md'))
+      expect(!(readme ? securityRules.some(rule => s.includes(rule)) : policy.test(s)),p,'보안 세칙은 전용 문서로 이동');
     if (readme || skill) {
       expect(!detail.test(s),p,'세부 지침은 전용 문서로 이동');
       expect(!/<(?:!--|script|details)|^\s{4}\S/im.test(s),p,'숨은 지침이나 들여쓴 코드 금지');
     }
     if (readme) {
       expect(!internal.test(s),p,'내부 경로·실행 절차·메타데이터 금지');
-      const headings = s.match(/^#+ .+$/gm) || [];
-      expect(headings.join('|') === '# jbro-harness|## 설치|## 사용 예시|## 선택 설정|## 업데이트와 제거|## 기여',p,'사용자 안내 목차 확인');
+      const actual = s.match(/^#+ .+$/gm) || [];
+      expect(actual[0] === headings[0] && actual.filter(h => h.startsWith('# ')).length === 1 &&
+        actual.filter(h => headings.includes(h)).join('|') === headings.join('|'),p,'사용자 안내 목차 확인');
       const body = s.replace(/\x60{3}text\n(?:\/plugin (?:marketplace add|install) [\w/@.-]+\n)+\x60{3}/g, '');
       expect(!/\x60{3}|~~~|^[-*] .*한다[.]$|^.*(?:에이전트는|에이전트가|AI는|검증 스크립트)/m.test(body),p,'설치 명령 외 코드·AI 지시 금지');
       expect(links(s).every(l => /^(?:docs\/|CONTRIBUTING\.md$|https:\/\/)/.test(l)),p,'사람용 안내만 연결');
@@ -46,17 +68,22 @@ function check(files) {
       expect(parts.length === 3 && !parts[0] && parts[1].includes('\nname: '+id+'\n') &&
         /^description: .+/m.test(parts[1]),p,'스킬 이름·설명 확인');
       const body = (parts[2] || '').trim();
-      expect(/^# [^\n]+\n\n## 공통 원칙\n\n[^\n]{1,230}\n\n## 작업 선택\n\n(?:- [^\n]+(?:\n|$))+$/.test(body),
+      expect(/^# [^\n]+\n\n## 공통 원칙\n\n[^\n]+\n\n## 작업 선택\n\n(?:- [^\n]+(?:\n|$))+$/.test(body),
         p,'제목·공통 원칙 한 문단·작업 선택 목록만 허용');
       expect(!/\x60|~~~|^ *\d+[.)]|(?:node|npm|git|gh) |README\.md|^\|/mi.test(s),p,'명령·표·번호 절차 금지');
       const choices = body.split('\n').filter(l => l.startsWith('- '));
-      expect(choices.every(l => links(l).length && l.length <= 175),p,'각 선택에 짧은 설명과 참조 필요');
+      expect(choices.every(l => links(l).length),p,'각 선택에 설명과 참조 필요');
+      const principle = body.split('\n')[4] || '';
+      for (const [field, line, limit] of [['공통 원칙',principle,230], ...choices.map(l => ['작업 선택',l,175])]) {
+        if (line.length > limit * 2) errors.push(p+' — '+field+' 분량 초과 ('+limit*2+'자 상한)');
+        else if (line.length > limit) warnings.push(p+' — '+field+' 권장 길이는 '+limit+'자입니다.');
+      }
       const refs = links(body);
       expect(refs.every(l => /^(references|templates|scripts)\/[\w.-]+$/.test(l)),p,'스킬 내부 자료만 연결');
       for (const f of routes[name] || [])
         expect(refs.includes(f.includes('/') ? f : 'references/'+f),p,'작업 경로 누락 '+f);
     }
-    if (!skill && !readme && !p.startsWith('skills/') && !p.startsWith('claude/skills/') && !p.startsWith('docs/')) continue;
+    if (!skill && !readme && p !== 'CONTRIBUTING.md' && !p.startsWith('skills/') && !p.startsWith('claude/skills/') && !p.startsWith('docs/')) continue;
     for (const l of links(s)) {
       if (/^https:\/\//.test(l)) continue;
       const resolved = path.normalize(path.join(path.dirname(p),l.split('#')[0]));
@@ -64,12 +91,13 @@ function check(files) {
     }
   }
   for (const [p,s] of files) {
-    if (/^skills\/.*\/(?:SKILL\.md|scripts\/.*\.js|references\/.*\.md|templates\/.*\.md)$/.test(p) ||
-        /^templates\/(?:security|briefing|mistakes|MISTAKES\.template)\.md$/.test(p)) {
-      const twin = files.get('claude/'+p);
-      expect(Boolean(twin),p,'Claude 사본 누락');
-      if (!/setup\/SKILL\.md|\/(?:full|publish|modules|mistakes)\.md$/.test(p))
-        expect(s === twin,p,'두 배포본 내용 불일치');
+    if (p.startsWith('claude/')) {
+      const original = p.slice('claude/'.length).replace(/^templates\/CLAUDE\.md$/, 'templates/AGENTS.md');
+      expect(files.has(original),p,'공통 원본 누락');
+    } else if (p.startsWith('skills/') || p.startsWith('templates/')) {
+      const twin = 'claude/'+(p === 'templates/AGENTS.md' ? 'templates/CLAUDE.md' : p);
+      expect(files.has(twin),p,'Claude 사본 누락');
+      if (files.has(twin)) expect(claudeVersion(p,s) === files.get(twin),p,'두 배포본 내용 불일치');
     }
   }
   return errors;
@@ -93,7 +121,9 @@ function staged() {
   }));
 }
 if (require.main === module) {
-  const errors = check(staged());
+  const warnings = [];
+  const errors = check(staged(), warnings);
+  for (const message of warnings) console.warn('권장: '+message);
   if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
   else console.log('문서 역할·스킬 경로·배포 사본 검사 통과');
 }

@@ -68,3 +68,25 @@ test('실제 CLI는 승인 전 쓰지 않고 변경 감지·백업·해제를 �
   assert.equal(fs.readFileSync(target,'utf8'),'\r\n개인 변경');
   assert.equal(ok('remove').changed,false);
 });
+
+test('이전 형식의 관리 구간도 선택 변경과 항목별 갱신을 구분한다', () => {
+  const {createHash} = require('node:crypto');
+  for (const nl of ['\n', '\r\n']) {
+    const body = ['## 기본 지침','','이전 작업 원칙','','## 보안 원칙','','이전 보안 원칙',''].join(nl);
+    const hash = createHash('sha256').update('workflow,security0'+body).digest('hex');
+    const old = '<!-- jbro-harness:start workflow,security 0 '+hash+' -->'+nl+body+'<!-- jbro-harness:end -->';
+    const prior = '개인\n'+old+'\n후속 문구';
+    assert.equal(plan(prior,'enable',['security']).output,prior);
+    for (const action of ['enable','set']) {
+      const added = plan(prior,action,['workflow','security','briefing']).output;
+      assert.ok(added.includes(body));
+      assert.equal(plan(added,'disable',['briefing']).output,prior);
+    }
+    const one = plan(prior,'update',['workflow']).output;
+    assert.ok(!one.includes('이전 작업 원칙') && one.includes('이전 보안 원칙'));
+    assert.ok(!plan(prior,'update',[]).output.includes('이전 보안 원칙'));
+    assert.equal(plan(one,'remove',[]).output,'개인\n\n후속 문구');
+    assert.throws(() => plan(prior,'update',['briefing']));
+    assert.throws(() => plan(prior,'remove',['security']));
+  }
+});

@@ -20,7 +20,7 @@ body:
     id: acceptance
     attributes:
       label: 완료 기준
-      description: 결과를 확인할 수 있는 동작을 항목별로 적어 주세요.
+      description: 결과를 확인할 수 있는 동작을 예시처럼 체크 항목으로 한 개 이상 적어 주세요.
       placeholder: |
         - [ ] 확인할 동작 1
         - [ ] 확인할 동작 2

@@ -32,23 +32,39 @@ function split(source) {
   const prefix = source.slice(0, match.index);
   const before = pad === '1' ? prefix.replace(/\r?\n$/, '') : prefix;
   const after = source.slice(match.index + raw.length);
-  return {before, after, active, old: prefix.slice(before.length) + raw};
+  return {before, after, active, body, old: prefix.slice(before.length) + raw};
+}
+
+// 기존 관리 구간은 항목별 표식 없이 제목과 빈 줄로 구분돼 있다.
+function existingModules(body, active) {
+  const headings = ['기본 지침', '보안 원칙', 'W2HOR 결과 브리핑', '오류 기록과 지침 개선'];
+  const sections = body.replace(/\r?\n$/, '').split(/\r?\n\r?\n(?=## (?:기본 지침|보안 원칙|W2HOR 결과 브리핑|오류 기록과 지침 개선)\r?\n)/);
+  if (sections.length !== active.length || new Set(active).size !== active.length ||
+      sections.some((part, i) => part.split(/\r?\n/, 1)[0] !== '## ' + headings[keys.indexOf(active[i])]))
+    throw Error('기존 항목의 경계를 확인할 수 없습니다. 원문과 백업을 비교하세요.');
+  return new Map(active.map((key, i) => [key, sections[i]]));
 }
 
 function plan(source, action, args) {
-  const {before, after, active, old} = split(source);
+  const {before, after, active, body: previous, old} = split(source);
   if (action === 'status' && !args.length) return {active};
   if (!['set', 'enable', 'disable', 'update', 'remove'].includes(action)) throw Error('알 수 없는 작업입니다.');
   const selecting = ['set', 'enable', 'disable'].includes(action);
-  if (selecting !== Boolean(args.length) || args.some(key => !keys.includes(key)))
+  if ((selecting && !args.length) || (action === 'remove' && args.length) ||
+      args.some(key => !keys.includes(key) || (action === 'update' && !active.includes(key))))
     throw Error('항목을 확인하세요. ' + keys.join(', '));
   const selected = new Set(action === 'set' || action === 'remove' ? [] : active);
   for (const key of args) action === 'disable' ? selected.delete(key) : selected.add(key);
   const next = keys.filter(key => selected.has(key));
-  const nl = source.includes('\r\n') ? '\r\n' : '\n';
+  const nl = (previous || source).includes('\r\n') ? '\r\n' : '\n';
   const pad = before && before !== '\uFEFF' && !before.endsWith('\n') ? '1' : '0';
   const names = next.join(',');
-  const body = (next.map(moduleText).join('\n\n') + '\n').replaceAll('\n', nl);
+  const retained = active.length && next.length && !(action === 'update' && !args.length)
+    ? existingModules(previous, active) : new Map();
+  const body = next.map(key => {
+    if (retained.has(key) && !(action === 'update' && args.includes(key))) return retained.get(key);
+    return moduleText(key).replaceAll('\n', nl);
+  }).join(nl + nl) + nl;
   const block = next.length ? (pad === '1' ? nl : '') + '<!-- jbro-harness:start ' +
     names + ' ' + pad + ' ' + hash(names + pad + body) + ' -->' + nl + body + end : '';
   return {active, next, old, block, output: before + block + after};
