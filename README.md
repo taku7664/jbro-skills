@@ -11,7 +11,7 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 - `.githooks/commit-msg`: 이 저장소의 커밋 제목 형식 검사
 - `.github/ISSUE_TEMPLATE/`: 버그 신고와 기능 요청 양식
 - `.github/pull_request_template.md`: What·Why·How·Opinion PR 본문 양식
-- `skills/jbro-harness-pr/`: 코드 리뷰·엣지 테스트·실사용 테스트를 분리한 PR 검증 스킬
+- `skills/jbro-harness-pr/`: 변경 규모와 위험에 따라 간소·일반·전체 검증을 적용하는 PR 스킬
 - `skills/jbro-harness-issue/`: 이슈 제목·필수 본문·중복 여부를 확인하는 게시 전 스킬
 - `claude/`: 같은 기능의 Claude Code 플러그인 (아래 「Claude Code」 참고)
 - `.claude-plugin/marketplace.json`: Claude Code에서 이 저장소를 마켓플레이스로 추가할 때 읽는 목록
@@ -40,9 +40,19 @@ Codex의 공통 작업 지침을 배포하고, 기존 사용자의 전역 지침
 
 ## PR 양식과 검증
 
-PR 제목도 커밋과 같은 `feat`, `fix`, `refactor`, `chore`, `docs`의 `종류: 내용` 형식을 사용합니다. PR 본문은 What·Why·How·Opinion으로 작성합니다. `jbro-harness-pr` 스킬은 변경 지도부터 코드 리뷰·엣지 테스트·실사용 테스트까지 각각의 근거와 통과 여부를 기록합니다. 화면이 없는 프로젝트는 CLI·API·라이브러리·문서의 공개 사용 경로로 실사용 단계를 진행합니다.
+PR 제목도 커밋과 같은 `feat`, `fix`, `refactor`, `chore`, `docs`의 `종류: 내용` 형식을 사용합니다. PR 본문은 What·Why·How·Opinion으로 작성합니다. `jbro-harness-pr` 스킬은 변경 규모와 위험에 따라 검증 범위를 정합니다.
 
-에이전트가 PR을 생성·게시할 때는 배포용 `AGENTS.md` 지침에 따라 게시 직전에 `jbro-harness-pr`을 실행합니다. 보고서는 `skills/jbro-harness-pr/templates/report.md`를 복사해 작성하고 `node skills/jbro-harness-pr/scripts/verify-status.js <보고서 경로>`로 구조·ID 대응·UI 캡처 경로를 검사합니다. 검사가 실패하거나 검증 뒤 diff가 바뀌면 게시 전에 다시 확인합니다. 이 검사는 실제 검증 내용의 정확성까지 판단하지 않습니다. 사람이 GitHub에서 직접 여는 PR에는 이 스킬이 자동 실행되지 않습니다.
+에이전트가 PR을 생성·게시할 때는 게시 직전에 [PR 검증 스킬](skills/jbro-harness-pr/SKILL.md)로 전체 diff의 영향을 확인하고 가장 높은 검증 수준과 이유를 한 줄로 알립니다.
+
+| 수준 | 변경 범위 | 확인할 내용 |
+| --- | --- | --- |
+| 간소 | 동작과 무관한 오타·주석·단순 문서 | 요청과 diff 대조, 문구·링크·예시 확인 |
+| 일반 | 국소 기능·버그 수정·리팩토링 | 코드와 호출부 리뷰, 관련 테스트, 실제 변경 동작 |
+| 전체 | 대규모 기능·핵심 구조, 보안·재화·저장·삭제·공용 동작·운영 위험, 영향 불명, 명시적 전체 검증 요청 | 변경 지도, 코드 리뷰, 엣지 테스트, 실사용 테스트, 보고서 검사 |
+
+간소·일반은 PR 본문 How에 근거를 남기고 별도 보고서를 만들지 않습니다. 전체 검증에는 [보고 양식](skills/jbro-harness-pr/templates/report.md)을 사용하고 `node skills/jbro-harness-pr/scripts/verify-status.js <보고서 경로>`로 구조·ID 대응·UI 캡처 경로를 확인합니다. 화면이 없으면 공개 CLI·API·라이브러리·문서 경로를 확인합니다.
+
+`node skills/jbro-harness-pr/scripts/verify-status.js --classify text security`는 검토자가 입력한 문구 변경과 보안 변경 중 높은 수준인 전체를 반환합니다. 자동으로 diff를 읽거나 검증의 정확성을 판정하지 않습니다. 모든 수준에서 최종 diff가 달라지면 다시 분류하고 영향받은 부분을 재검증합니다. 필수 검사 실패·미확인 또는 필수 지적이 남으면 게시를 보류합니다. 사람이 GitHub에서 직접 여는 PR에는 이 스킬이 자동 실행되지 않습니다.
 
 ## 배포 방향
 

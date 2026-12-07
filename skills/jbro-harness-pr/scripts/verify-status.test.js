@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {validateReport} = require('./verify-status');
+const {validateReport, requiredLevel} = require('./verify-status');
 
 function report(surface = 'CLI', capture = '-') {
   return `## 변경 지도
@@ -59,4 +59,38 @@ test('미해결 필수 지적을 통과시키지 않는다', () => {
   assert.match(validateReport(unresolved).errors.join(' '), /해결 근거/);
   const resolved = unresolved.replace('| 미해결 |', '| 해결: src/cli.js:12에서 수정하고 test/cli.test.js:20 재검증 |');
   assert.equal(validateReport(resolved).ok, true);
+});
+
+test('문구만 바꾸면 간소, 국소 동작 변경을 포함하면 일반 검증이다', () => {
+  assert.equal(requiredLevel(['text']), '간소');
+  assert.equal(requiredLevel(['local']), '일반');
+  assert.equal(requiredLevel(['local', 'text']), '일반');
+  assert.equal(requiredLevel(['text', 'local']), '일반');
+});
+
+test('고위험·대규모·불명확한 변경과 전체 검증 요청은 혼합 순서와 무관하게 전체 검증이다', () => {
+  for (const scope of ['large', 'architecture', 'security', 'economy', 'storage',
+    'destructive', 'shared', 'operations', 'unknown', 'full']) {
+    assert.equal(requiredLevel([scope, 'local', 'text']), '전체', scope);
+    assert.equal(requiredLevel(['text', 'local', scope]), '전체', scope);
+  }
+});
+
+test('빈 분류와 잘못된 분류는 거부한다', () => {
+  assert.throws(() => requiredLevel([]), /하나 이상/);
+  assert.throws(() => requiredLevel(['security', 'typo']), /알 수 없는/);
+});
+
+test('분류 CLI는 검증 통과와 구별하며 잘못된 입력을 거부한다', () => {
+  const {spawnSync} = require('node:child_process');
+  const run = (...args) => spawnSync(process.execPath,
+    [require.resolve('./verify-status'), ...args], {encoding: 'utf8'});
+  const mixed = run('--classify', 'text', 'security');
+  assert.equal(mixed.status, 0);
+  assert.match(mixed.stdout, /전체/);
+  assert.doesNotMatch(mixed.stdout, /통과/);
+  assert.equal(run('--classify').status, 2);
+  assert.equal(run('--classify', 'typo').status, 2);
+  assert.equal(run('--classify', 'text', '--report').status, 2);
+  assert.equal(run('report.md', 'text').status, 2);
 });

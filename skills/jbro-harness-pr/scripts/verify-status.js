@@ -11,6 +11,26 @@ const FINDING_HEADER = ['위치', '문제', '근거', '필수/권장', '조치·
 const SURFACES = new Set(['UI', 'CLI', 'API', '라이브러리', '문서', '기타']);
 const KINDS = new Set(['사용', 'API', '오류', '기타']);
 
+const FULL_SCOPE = new Set([
+  'large', 'architecture', 'security', 'economy', 'storage', 'destructive',
+  'shared', 'operations', 'unknown', 'full'
+]);
+
+// 입력은 diff를 읽은 검토자가 고른 영향 범위다. 분류만으로 검증을 통과시키지 않는다.
+function requiredLevel(scopes) {
+  if (!scopes.length) throw new Error('변경 범위를 하나 이상 지정하세요.');
+  let level = '간소';
+  for (const scope of scopes) {
+    if (FULL_SCOPE.has(scope)) level = '전체';
+    else if (scope === 'local') {
+      if (level !== '전체') level = '일반';
+    } else if (scope !== 'text') {
+      throw new Error(`알 수 없는 변경 범위: ${scope}`);
+    }
+  }
+  return level;
+}
+
 function cells(line) {
   if (!line.startsWith('|') || !line.endsWith('|')) return null;
   return line.slice(1, -1).split('|').map((cell) => cell.trim());
@@ -102,8 +122,15 @@ function validateReport(source, options = {}) {
 
 if (require.main === module) {
   const reportPath = process.argv[2];
-  if (!reportPath) {
-    console.error('사용법: node verify-status.js <보고서 경로>');
+  if (reportPath === '--classify') {
+    try {
+      console.log(`필요한 검증 수준: ${requiredLevel(process.argv.slice(3))} (분류 전용, 검증 미실시)`);
+    } catch (error) {
+      console.error(error.message);
+      process.exitCode = 2;
+    }
+  } else if (!reportPath || process.argv.length !== 3) {
+    console.error('사용법: node verify-status.js <전체 보고서 경로> 또는 --classify <변경 범위...>');
     process.exitCode = 2;
   } else {
     try {
@@ -120,4 +147,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {validateReport};
+module.exports = {validateReport, requiredLevel};
