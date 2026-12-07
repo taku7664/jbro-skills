@@ -12,10 +12,9 @@ const file = claude ? 'CLAUDE.md' : 'AGENTS.md';
 const keys = ['workflow', 'security', 'briefing', 'mistakes'];
 const hash = value => createHash('sha256').update(value).digest('hex');
 const end = '<!-- jbro-harness:end -->';
-const read = name => fs.readFileSync(path.join(templates, name), 'utf8').trim().replace(/\r\n/g, '\n');
-
-function moduleText(key) {
-  if (key === 'workflow') return read(file);
+function moduleText(key, dir = templates, target = file) {
+  const read = name => fs.readFileSync(path.join(dir, name), 'utf8').trim().replace(/\r\n/g, '\n');
+  if (key === 'workflow') return read(target);
   if (key === 'mistakes') return read('mistakes.md') + '\n\n~~~markdown\n' + read('MISTAKES.template.md') + '\n~~~';
   return read(key + '.md');
 }
@@ -116,4 +115,4 @@ if (require.main === module) {
   try { console.log(JSON.stringify(run(process.argv.slice(2)), null, 2)); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }
-module.exports = {plan};
+module.exports = {plan, moduleText, split, existingModules};

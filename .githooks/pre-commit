@@ -1,3 +1,4 @@
 #!/bin/sh
 set -eu
 node scripts/check-docs.js
+node scripts/check-release.js

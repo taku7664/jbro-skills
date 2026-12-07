@@ -2,6 +2,15 @@
 
 가상의 CLI 변경을 검토한 예시입니다. 경로와 결과는 설명용입니다.
 
+## 검증 대상
+
+- 기준 브랜치: refs/remotes/origin/main
+- 기준 SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+- HEAD SHA: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+- 변경 SHA256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+- 하네스 버전: 0.3.0
+- 검증 시각: 2026-01-01T00:00:00.000Z
+
 ## 변경 목록
 
 | ID | 종류 | 대상 | 방식 | 근거 |

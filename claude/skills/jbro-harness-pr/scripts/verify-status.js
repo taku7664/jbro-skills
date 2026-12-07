@@ -148,19 +148,26 @@ if (require.main === module) {
       console.error(error.message);
       process.exitCode = 2;
     }
-  } else if (!reportPath || process.argv.length !== 3) {
-    console.error('사용법: node verify-status.js <전체 보고서 경로> 또는 --classify <변경 범위...>');
-    process.exitCode = 2;
   } else {
+    const {snapshot,format,checkSnapshot} = require('./snapshot');
+    const [, , first, second, base] = process.argv;
+    const structure = first === '--structure' && second && process.argv.length === 4;
     try {
-      const result = validateReport(fs.readFileSync(reportPath, 'utf8'), {reportPath: path.resolve(reportPath)});
-      if (result.ok) console.log(`검증 기록 구조 통과: 변경 목록 ${result.counts.map}건, 세 단계 모두 판정됨`);
-      else {
-        result.errors.forEach((error) => console.error(`- ${error}`));
-        process.exitCode = 1;
-      }
+      if (first && second === '--base' && base && process.argv.length === 5 && first === '--snapshot') {
+        console.log(format(snapshot(base)));
+      } else if (structure || (first && !first.startsWith('--') && second === '--base' && base && process.argv.length === 5)) {
+        const file = structure ? second : first;
+        const source = fs.readFileSync(file,'utf8');
+        const result = validateReport(source,{reportPath:path.resolve(file)});
+        if (!structure) result.errors.push(...checkSnapshot(source,snapshot(base)));
+        if (result.errors.length) {
+          result.errors.forEach(error => console.error('- ' + error));
+          process.exitCode = 1;
+        } else console.log((structure ? '구조만 확인됨, 게시 판정 불가' : '보고서 구조와 검증 대상 일치') +
+          ' (변경 목록 ' + result.counts.map + '건)');
+      } else throw Error('사용법: node verify-status.js <보고서 또는 --snapshot> --base <브랜치> | --structure <보고서> | --classify <범위...>');
     } catch (error) {
-      console.error(`보고서를 읽지 못했습니다: ${error.message}`);
+      console.error(error.message);
       process.exitCode = 2;
     }
   }

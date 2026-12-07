@@ -7,7 +7,7 @@ const routes = {
   'jbro-harness-pr': ['levels.md', 'security.md', 'code-review.md', 'edge-test.md', 'usage-test.md',
     'full.md', 'publish.md', 'templates/report.md', 'scripts/verify-status.js'],
   'jbro-harness-issue': ['publish.md', 'scripts/verify-issue.js'],
-  setup: ['manage.md', 'migrate.md', 'modules.md', 'scripts/manage.js']
+  setup: ['manage.md', 'migrate.md', 'modules.md', 'doctor.md', 'scripts/manage.js', 'scripts/doctor.js']
 };
 const detail = /--(?:classify|body-file|apply|title|required|title-prefix|checklist)\b|변경 항목 ID|보고서 판정|(?:비밀값|민감정보|토큰|권한|방화벽|인증서)[^\n]*(?:한다|하라|말라|하세요|금지)[.。]?\s*$/im;
 const policy = /매개변수 바인딩|서버에서 요청별|키 폐기|무단 접근|인증서 검증|권한 확대|프롬프트 인젝션|HTML에 도달/;

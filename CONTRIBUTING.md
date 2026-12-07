@@ -18,12 +18,13 @@
 - 이 저장소의 Git 훅을 쓰려면 기존 값을 먼저 확인한 뒤 `git config --local core.hooksPath .githooks`를 설정하세요. 다른 저장소의 설정은 변경하지 않습니다.
 - 커밋과 PR 제목은 feat, fix, refactor, chore, docs 중 하나와 콜론·공백으로 시작하고 마침표로 끝내지 않습니다. PR 본문은 What·Why·How·Opinion을 따릅니다. 이슈는 버그와 기능 요청 양식 중 선택합니다.
 - 스테이징 후 루트에서 `node scripts/check-docs.js`로 실제 커밋 대상의 문서 구조, 금지된 상세 문구, 필수 경로, 배포 사본을 확인하세요. 로컬 훅과 CI가 같은 검사를 실행합니다. GitHub의 병합 필수 검사 지정은 별도 저장소 설정입니다.
+- 배포 경로나 플러그인 정보가 바뀌면 세 버전을 함께 올리세요. `node scripts/check-release.js`는 스테이징된 내용을 HEAD와 비교합니다. CI에서는 PR의 기준 커밋 또는 푸시 직전 커밋을 `--base`로 지정합니다.
 - Node.js 24에서 `node --test scripts/*.test.js skills/*/scripts/*.test.js claude/skills/*/scripts/*.test.js`를 실행하세요. 테스트는 임시 설정 경로를 사용합니다.
 - Claude Code에는 claude 폴더만 배포합니다. 설정 스킬의 이름과 호출 방식, 전역 파일 이름, 승인 도구처럼 플랫폼별로 명시한 차이만 허용합니다. 공통 변경은 두 사본에 반영하고 배포 버전은 두 플러그인과 마켓플레이스에 함께 반영하세요. 개인 전역 지침을 배포 원본에 복사하지 마세요.
 
 ## 예시와 동작 대조
 
 - [설치 안내](docs/install.md)는 임시 설정 폴더에서 시험하세요. 정션이 제거된 뒤에도 원본 스킬이 남아 있어야 합니다.
-- PR 보고서의 [빈 양식](skills/jbro-harness-pr/templates/report.md)은 검사에 실패하고 [작성 예시](skills/jbro-harness-pr/templates/example.md)는 통과해야 합니다. 양식과 검사기의 제목, 표 머리글, 입력 표시를 함께 변경하세요.
+- PR 보고서의 [빈 양식](skills/jbro-harness-pr/templates/report.md)은 검사에 실패하고 [작성 예시](skills/jbro-harness-pr/templates/example.md)는 구조 검사(`--structure`)를 통과해야 합니다. 게시 전에는 실제 대상 브랜치와 커밋까지 대조하세요. 양식과 검사기의 제목, 표 머리글, 입력 표시를 함께 변경하세요.
 - 이슈 양식을 바꿀 때는 [게시 절차](skills/jbro-harness-issue/references/publish.md)와 필수 제목, 체크박스 조건을 대조하세요. 기본 양식과 저장소별 양식을 각각 테스트하세요.
 - 전역 설정의 항목 제목은 기존 관리 구간을 구분하는 데 사용됩니다. 제목을 바꾸기 전에 이전 버전의 구간도 읽을 수 있도록 관리 도구와 호환성 테스트를 갱신하세요.
