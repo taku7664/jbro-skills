@@ -2,7 +2,7 @@
 
 스킬이 정션으로 연결돼 있다면 아래 링크를 열 때 실제 원본 폴더를 기준으로 삼습니다.
 
-- workflow — [작업 원칙](../../../templates/AGENTS.md)과 PR·이슈 게시 전 점검 절차
+- workflow — [작업 원칙](../../../templates/AGENTS.md)과 이슈 게시 전 점검 절차
 - security — [보안 원칙](../../../templates/security.md)
 - briefing — [결과 브리핑과 위젯](../../../templates/briefing.md)
 - mistakes — [오류 기록 기준](../../../templates/mistakes.md)과 [사건 양식](../../../templates/MISTAKES.template.md)
