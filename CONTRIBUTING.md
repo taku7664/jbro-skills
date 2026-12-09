@@ -18,8 +18,8 @@
 - 커밋과 PR 제목은 feat, fix, refactor, chore, docs 중 하나와 콜론·공백으로 시작하고 마침표로 끝내지 않습니다. PR 본문은 What·Why·How·Opinion을 따릅니다. 이슈는 버그와 기능 요청 양식 중 선택합니다.
 - 스테이징 후 루트에서 `node scripts/check-docs.js`로 실제 커밋 대상의 문서 구조, 금지된 상세 문구, 필수 경로, 배포 사본을 확인하세요.
 - 배포 경로나 플러그인 정보가 바뀌면 세 버전을 함께 올리세요. `node scripts/check-release.js`는 스테이징된 내용을 HEAD와 비교합니다. 다른 기준 커밋과 비교하려면 `--base`로 지정합니다.
-- Node.js 24에서 `node --test scripts/*.test.js skills/*/scripts/*.test.js claude/skills/*/scripts/*.test.js`를 실행하세요. 테스트는 임시 설정 경로를 사용합니다.
-- Claude Code에는 claude 폴더만 배포합니다. 설정 스킬의 이름과 호출 방식, 전역 파일 이름, 승인 도구처럼 플랫폼별로 명시한 차이만 허용합니다. 공통 변경은 두 사본에 반영하고 배포 버전은 두 플러그인과 마켓플레이스에 함께 반영하세요. 개인 전역 지침을 배포 원본에 복사하지 마세요.
+- Node.js 24에서 `node --test scripts/*.test.js skills/*/scripts/*.test.js claude/skills/*/scripts/*.test.js claude/hooks/*.test.js`를 실행하세요. 테스트는 임시 설정 경로를 사용합니다.
+- Claude Code에는 claude 폴더만 배포합니다. 설정 스킬의 이름과 호출 방식, 전역 파일 이름, 승인 도구처럼 플랫폼별로 명시한 차이만 허용합니다. `claude/hooks`의 답변 언어 검사는 Claude Code에만 있습니다. 공통 변경은 두 사본에 반영하고 배포 버전은 두 플러그인과 마켓플레이스에 함께 반영하세요. 개인 전역 지침을 배포 원본에 복사하지 마세요.
 
 ## 예시와 동작 대조
 

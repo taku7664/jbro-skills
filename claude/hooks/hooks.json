@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {"type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/reply-language.js\" stop", "timeout": 10}
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|SendUserFile|mcp__ccd_turn__update_plan|mcp__ccd_turn__wrap_up",
+        "hooks": [
+          {"type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/reply-language.js\" tool", "timeout": 10}
+        ]
+      }
+    ]
+  }
+}

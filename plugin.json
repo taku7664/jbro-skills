@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "jbro-harness",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "독립 검토와 이슈·PR 점검, 선택형 전역 설정을 제공하는 Codex 플러그인",
   "extensions": {
     "com.openai": {
