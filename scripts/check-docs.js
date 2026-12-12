@@ -4,12 +4,10 @@ const path = require('node:path').posix;
 const {execFileSync} = require('node:child_process');
 
 const routes = {
-  'jbro-harness-pr': ['levels.md', 'security.md', 'code-review.md', 'edge-test.md', 'usage-test.md',
-    'full.md', 'publish.md', 'templates/report.md', 'scripts/verify-status.js'],
   'jbro-harness-issue': ['publish.md', 'scripts/verify-issue.js'],
   setup: ['manage.md', 'migrate.md', 'modules.md', 'doctor.md', 'scripts/manage.js', 'scripts/doctor.js']
 };
-const detail = /--(?:classify|body-file|apply|title|required|title-prefix|checklist)\b|변경 항목 ID|보고서 판정|(?:비밀값|민감정보|토큰|권한|방화벽|인증서)[^\n]*(?:한다|하라|말라|하세요|금지)[.。]?\s*$/im;
+const detail = /--(?:body-file|apply|title|required|title-prefix|checklist)\b|(?:비밀값|민감정보|토큰|권한|방화벽|인증서)[^\n]*(?:한다|하라|말라|하세요|금지)[.。]?\s*$/im;
 const policy = /매개변수 바인딩|서버에서 요청별|키 폐기|무단 접근|인증서 검증|권한 확대|프롬프트 인젝션|HTML에 도달/;
 const headings = ['# jbro-harness','## 설치','## 사용 예시','## 선택 설정','## 업데이트와 제거','## 기여'];
 const internal = /(?:SKILL\.md|(?:references|templates|scripts)\/|(?<!Node)\.js\b|jbro-harness:(?:start|end)|^---$|^description:)/m;
@@ -21,12 +19,8 @@ function claudeVersion(p, source) {
       .replace(/^(description: .+)$/m,'$1\ndisable-model-invocation: true');
   if (p === 'skills/setup/references/modules.md')
     return source.replace('templates/AGENTS.md','templates/CLAUDE.md');
-  if (p === 'skills/jbro-harness-pr/references/publish.md')
-    return source.replace('결과를 보여 주고 사용자가','결과를 보여 주고 AskUserQuestion으로 사용자가');
-  if (p === 'skills/jbro-harness-pr/references/full.md')
-    return source.replace('위임을 허용하면 독립 리뷰를','위임을 허용하면 Agent 도구로 독립 리뷰를');
   if (p === 'templates/AGENTS.md')
-    return source.replace(/`(jbro-harness-(?:pr|issue))` 스킬/g,'`$1` 스킬(`/jbro-harness:$1`)');
+    return source.replace(/`(jbro-harness-issue)` 스킬/g,'`$1` 스킬(`/jbro-harness:$1`)');
   if (p === 'templates/mistakes.md') return source.replace('승인 질문창으로','AskUserQuestion으로');
   return source;
 }
@@ -35,10 +29,10 @@ function check(files, warnings = []) {
   const errors = [];
   function expect(ok, p, msg) { if (!ok) errors.push(p + ' — ' + msg); }
   for (const p of ['README.md', 'CONTRIBUTING.md', 'docs/install.md', 'docs/troubleshooting.md',
-    'templates/AGENTS.md', 'skills/jbro-harness-pr/templates/example.md', ...Object.keys(routes).flatMap(name =>
+    'templates/AGENTS.md', '.github/pull_request_template.md', ...Object.keys(routes).flatMap(name =>
     ['skills/', 'claude/skills/'].map(root => root + name + '/SKILL.md'))])
     expect(files.has(p),p,'필수 문서 누락');
-  const securityRules = ['templates/security.md','skills/jbro-harness-pr/references/security.md']
+  const securityRules = ['templates/security.md']
     .flatMap(p => (files.get(p) || '').split(/\r?\n/).filter(line => line.startsWith('- ')).map(line => line.slice(2)));
   for (const [p, raw] of files) {
     if (!p.endsWith('.md')) continue;
@@ -106,7 +100,7 @@ function check(files, warnings = []) {
 // 인덱스의 파일만 읽는다. 부분 스테이징에서 작업 트리의 수정본으로 통과시키지 않는다.
 function staged() {
   const git = (args, input) => execFileSync('git', args, {input, maxBuffer: 16*1024*1024});
-  const paths = git(['ls-files','-z','--','README.md','CONTRIBUTING.md','docs','skills','claude/skills','templates','claude/templates'])
+  const paths = git(['ls-files','-z','--','.github/pull_request_template.md','README.md','CONTRIBUTING.md','docs','skills','claude/skills','templates','claude/templates'])
     .toString().split('\0').filter(p => /\.(md|js)$/.test(p));
   if (paths.some(p => /[\n\r]/.test(p))) throw Error('잘못된 경로');
   const data = git(['cat-file','--batch'], paths.map(p => ':'+p+'\n').join(''));

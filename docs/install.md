@@ -13,21 +13,20 @@ Set-Location -LiteralPath .\jbro-harness
 
 ## Codex에서 로컬 스킬 연결
 
-Windows PowerShell에서 저장소 루트로 이동하세요. 아래 예시는 스킬 세 개를 모두 연결합니다. 필요한 항목만 연결하려면 `$names` 배열에서 사용하지 않을 이름을 빼세요.
+Windows PowerShell에서 저장소 루트로 이동하세요. 아래 예시는 스킬 두 개를 모두 연결합니다. 필요한 항목만 연결하려면 `$names` 배열에서 사용하지 않을 이름을 빼세요.
 
 | 배열에 넣을 이름 | 새 세션에 표시되는 이름 | 용도 |
 | --- | --- | --- |
-| jbro-harness-pr | jbro-harness-pr | 코드·보안 리뷰와 PR 검증 |
 | jbro-harness-issue | jbro-harness-issue | 이슈 게시 전 점검 |
 | setup | jbro-harness-setup | 전역 설정 관리 |
 
-작업 원칙을 켜면 게시 전 해당 스킬로 검사합니다. PR이나 이슈를 게시할 계획이라면 해당 스킬도 연결하세요.
+작업 원칙을 켜고 이슈를 게시하려면 이슈 스킬도 연결하세요.
 
 ```powershell
 $base = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
 $dest = Join-Path $base 'skills'
 if (!(Test-Path -LiteralPath $dest)) { New-Item -ItemType Directory -Path $dest -ErrorAction Stop }
-$names = @('jbro-harness-pr', 'jbro-harness-issue', 'setup')
+$names = @('jbro-harness-issue', 'setup')
 foreach ($name in $names) {
     $source = (Resolve-Path -LiteralPath "skills/$name" -ErrorAction Stop).Path
     $alias = if ($name -eq 'setup') { 'jbro-harness-setup' } else { $name }
@@ -59,7 +58,7 @@ $source
 
 ```powershell
 $item = Get-Item -LiteralPath $link -Force -ErrorAction Stop
-if ($name -notin @('jbro-harness-pr', 'jbro-harness-issue', 'setup') -or
+if ($name -notin @('jbro-harness-issue', 'setup') -or
     $item.LinkType -ne 'Junction' -or @($item.Target).Count -ne 1 -or
     @($item.Target)[0] -ne $source) { throw '이 저장소의 정션인지 확인할 수 없습니다.' }
 [System.IO.Directory]::Delete($item.FullName, $false)
