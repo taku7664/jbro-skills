@@ -42,11 +42,11 @@ test('진단은 같은 버전의 파일 변경과 전역 구간 손상을 구별
   fs.writeFileSync(file,contents);
   const run = () => diagnose(repo,target,home);
   assert.deepEqual(run().warnings,[]);
-  const skill = path.join(dir,'skills','jbro-harness-pr','SKILL.md');
+  const skill = path.join(dir,'skills','jbro-harness-issue','SKILL.md');
   fs.appendFileSync(skill,'\n[missing](references/unknown.md)');
   const changed = run();
-  assert.deepEqual(changed.skills['skills/jbro-harness-pr'].changed,['SKILL.md']);
-  assert.deepEqual(changed.skills['skills/jbro-harness-pr'].broken,['SKILL.md']);
+  assert.deepEqual(changed.skills['skills/jbro-harness-issue'].changed,['SKILL.md']);
+  assert.deepEqual(changed.skills['skills/jbro-harness-issue'].broken,['SKILL.md']);
   assert.equal(fs.readFileSync(file,'utf8'),contents);
   fs.writeFileSync(file,contents.replace('기본 지침','다른 내용'));
   const broken = run();

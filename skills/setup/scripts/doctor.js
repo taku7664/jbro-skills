@@ -8,7 +8,7 @@ const {split, existingModules, moduleText} = require('./manage');
 const join = path.join;
 const read = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 const json = file => JSON.parse(read(file).replace(/^\uFEFF/, ''));
-const skills = ['setup','jbro-harness-issue','jbro-harness-pr'];
+const skills = ['setup','jbro-harness-issue'];
 const registryKey = 'jbro-harness@jbro-harness';
 
 function inventory(root) {
@@ -109,8 +109,8 @@ function diagnose(source, target, home) {
     const outdated = active.filter(k => parts.get(k).replace(/\r\n/g,'\n') !== moduleText(k,join(root,'templates'),file));
     result.global = {active,outdated};
     if (outdated.length) warn('전역 관리 항목 차이');
-    if (!claude && active.includes('workflow') && skills.slice(1).some(s => !result.skills['skills/'+s]?.path))
-      warn('게시 전 검사에 필요한 스킬 미연결');
+    if (!claude && active.includes('workflow') && !result.skills['skills/jbro-harness-issue']?.path)
+      warn('이슈 게시 전 검사에 필요한 스킬 미연결');
   } catch { warn('전역 관리 구간 또는 원본 확인 불가'); }
   return result;
 }

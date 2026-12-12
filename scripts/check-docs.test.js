@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {check, staged} = require('./check-docs');
 const base = staged();
-const skill = 'skills/jbro-harness-pr/SKILL.md';
+const skill = 'skills/jbro-harness-issue/SKILL.md';
 
 test('스테이징된 문서와 두 패키지의 참조가 유효하다', () => assert.deepEqual(check(base), []));
 for (const [name, file, change, expected] of [
@@ -12,8 +12,8 @@ for (const [name, file, change, expected] of [
   ['SKILL에 보안 세칙',skill,s => s.replace('공통 원칙','공통 원칙\n\n방화벽 검증을 해제한다.'),/세부 지침/],
   ['SKILL에 번호 절차',skill,s => s+'\n1. 먼저 실행',/번호 절차/],
   ['SKILL에 링크 없는 항목',skill,s => s+'\n- 여기에서 모두 처리합니다.',/참조 필요/],
-  ['일반 지침에 보안 세칙','skills/jbro-harness-pr/references/code-review.md',s => s+'\n인증서 검증',/보안 세칙/],
-  ['필수 도구 연결 삭제',skill,s => s.replaceAll('verify-status.js','other.js'),/작업 경로 누락/],
+  ['일반 지침에 보안 세칙','skills/jbro-harness-issue/references/publish.md',s => s+'\n인증서 검증',/보안 세칙/],
+  ['필수 도구 연결 삭제',skill,s => s.replaceAll('verify-issue.js','other.js'),/작업 경로 누락/],
   ['상세 문서의 잘못된 경로','skills/setup/references/modules.md',s => s.replace('briefing.md','missing.md'),/깨진 참조/],
   ['Claude 배포본 경계 이탈','claude/skills/setup/references/manage.md',s => s+'\n[외부](../../../../README.md)',/배포 경계/]
 ]) {
@@ -50,7 +50,7 @@ test('분량 권장치를 넘으면 경고하고 상한을 넘으면 거부한�
 
 test('플랫폼별 차이를 허용한 문서도 공통 내용과 역방향 누락을 검사한다', () => {
   for (const path of ['templates/CLAUDE.md','templates/mistakes.md','skills/setup/SKILL.md',
-    'skills/setup/references/modules.md','skills/jbro-harness-pr/references/full.md',
+    'skills/setup/references/modules.md',
     'skills/jbro-harness-issue/references/publish.md']) {
     const p = 'claude/'+path;
     assert.match(check(new Map(base).set(p,base.get(p)+'\n추가')).join(),/내용 불일치/);
@@ -70,7 +70,7 @@ test('작업 선택 항목도 권장 길이와 상한을 나눠 검사한다', (
   for (const length of [176,351]) {
     const files = new Map(base), warnings = [];
     for (const p of [skill,'claude/'+skill])
-      files.set(p,files.get(p).trimEnd()+'\n- '+'가'.repeat(length)+' [검토](references/full.md)');
+      files.set(p,files.get(p).trimEnd()+'\n- '+'가'.repeat(length)+' [검토](references/publish.md)');
     const errors = check(files,warnings);
     if (length === 176) {
       assert.deepEqual(errors,[]);

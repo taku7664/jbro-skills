@@ -1,7 +1,7 @@
 {
   "name": "jbro-harness",
-  "version": "0.4.0",
-  "description": "독립 검토와 이슈·PR 점검, 선택형 전역 설정을 제공하는 Claude Code 플러그인",
+  "version": "0.5.0",
+  "description": "이슈 점검과 선택형 전역 설정을 제공하는 Claude Code 플러그인",
   "author": {
     "name": "PPAK_JU"
   },
