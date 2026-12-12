@@ -2,9 +2,9 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {check} = require('./check-release');
-const all = v => [v,v,v];
+const all = v => Array(5).fill(v);
 
-test('배포 변경에만 세 버전의 상승을 요구한다', () => {
+test('배포 변경에만 배포 버전의 상승을 요구한다', () => {
   check(all('0.2.9'), all('0.2.9'), false);
   check(all('0.2.10'), all('0.2.9'), true);
   check(all('1.0.0'), all('0.9.9'), true);
@@ -13,7 +13,7 @@ test('배포 변경에만 세 버전의 상승을 요구한다', () => {
   assert.throws(() => check(['0.2.9','0.2.8','0.2.9'], [], false), /불일치/);
 });
 
-test('실제 Git 인덱스에서 배포 파일과 세 버전의 부분 스테이징을 검사한다', t => {
+test('실제 Git 인덱스에서 배포 파일과 배포 버전의 부분 스테이징을 검사한다', t => {
   const fs = require('node:fs');
   const path = require('node:path');
   const os = require('node:os');
@@ -33,7 +33,9 @@ test('실제 Git 인덱스에서 배포 파일과 세 버전의 부분 스테이
     const plugin = {name:'jbro-harness',version};
     save('plugin.json',JSON.stringify(plugin));
     save('claude/.claude-plugin/plugin.json',JSON.stringify(plugin));
-    save('.claude-plugin/marketplace.json',JSON.stringify({plugins:[plugin]}));
+    const planning = {name:'jbro',version};
+    save('jbro/.claude-plugin/plugin.json',JSON.stringify(planning));
+    save('.claude-plugin/marketplace.json',JSON.stringify({plugins:[plugin,{...planning,source:'./jbro'}]}));
   }
   git('init','-q','-b','main');
   release('0.2.0');
@@ -55,4 +57,10 @@ test('실제 Git 인덱스에서 배포 파일과 세 버전의 부분 스테이
   assert.equal(run('--base',base).status,0);
   assert.equal(run('--base','0'.repeat(40)).status,0);
   assert.notEqual(run('--base','--help').status,0);
+  save('jbro/skills/plan/SKILL.md','new');
+  git('add','jbro');
+  assert.match(run().stderr,/높은 버전/);
+  save('jbro/.claude-plugin/plugin.json',JSON.stringify({name:'jbro',version:'0.4.0'}));
+  git('add','jbro');
+  assert.match(run().stderr,/불일치/);
 });

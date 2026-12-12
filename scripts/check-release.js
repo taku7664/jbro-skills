@@ -5,14 +5,23 @@ const manifests = ['plugin.json', 'claude/.claude-plugin/plugin.json', '.claude-
 const git = (...args) => execFileSync('git', args, {encoding: 'utf8', stdio: ['ignore','pipe','pipe']}).trim();
 
 function versions(ref) {
-  return manifests.map(file => {
-    const data = JSON.parse(git('show', ref + ':' + file));
-    const plugin = data.plugins ? data.plugins.find(p => p.name === 'jbro-harness') : data;
-    if (plugin?.name !== 'jbro-harness' || typeof plugin.version !== 'string' ||
+  const read = file => JSON.parse(git('show', ref + ':' + file));
+  const [codex, claude, market] = manifests.map(read);
+  const version = (plugin, name) => {
+    if (plugin?.name !== name || typeof plugin.version !== 'string' ||
         !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(plugin.version))
-      throw Error(file + ' 버전은 숫자 세 자리 형식이어야 합니다.');
+      throw Error(name + ' 버전은 숫자 세 자리 형식이어야 합니다.');
     return plugin.version;
-  });
+  };
+  const harness = market.plugins.find(p => p.name === 'jbro-harness');
+  const result = [codex, claude, harness].map(p => version(p,'jbro-harness'));
+  const planning = market.plugins.find(p => p.name === 'jbro');
+  // 이전 배포에는 계획 플러그인이 없다.
+  if (!ref || planning) {
+    if (planning?.source !== './jbro') throw Error('jbro 마켓플레이스 경로를 확인하세요.');
+    result.push(version(planning,'jbro'), version(read('jbro/.claude-plugin/plugin.json'),'jbro'));
+  }
+  return result;
 }
 
 function check(current, previous, changed) {
@@ -37,7 +46,7 @@ function run(args) {
       return check(current, [], false);
   }
   base = git('rev-parse','--verify',base + '^{commit}');
-  const diff = spawnSync('git', ['diff','--cached','--quiet','--no-ext-diff',base,'--','skills','templates','claude',...manifests]);
+  const diff = spawnSync('git', ['diff','--cached','--quiet','--no-ext-diff',base,'--','skills','templates','claude','jbro',...manifests]);
   if (![0,1].includes(diff.status)) throw Error('배포 변경을 비교할 수 없습니다.');
   const files = git('ls-tree','--name-only','-r',base,'--',...manifests).split('\n');
   check(current, files.length === 1 && !files[0] ? [] : versions(base), diff.status === 1);

@@ -5,8 +5,14 @@ const {check, staged} = require('./check-docs');
 const base = staged();
 const skill = 'skills/jbro-harness-issue/SKILL.md';
 
-test('스테이징된 문서와 두 패키지의 참조가 유효하다', () => assert.deepEqual(check(base), []));
+test('스테이징된 문서와 배포 패키지의 참조가 유효하다', () => assert.deepEqual(check(base), []));
 for (const [name, file, change, expected] of [
+  ['계획 스킬의 인계 누락','skills/jbro-plan/SKILL.md',s => s.replaceAll('handoff.md','plan.md'),/작업 경로 누락/],
+  ['목표 스킬에서 조사 기록 양식 연결 누락','skills/jbro-goal/SKILL.md',s => s.replaceAll('templates/RESEARCH.md','templates/GOAL.md'),/작업 경로 누락/],
+  ['Claude 조사 기록 양식의 차이','jbro/skills/goal/templates/RESEARCH.md',s => s+'추가',/내용 불일치/],
+  ['목표 양식 불일치','jbro/skills/goal/templates/phase.md',s => s+'추가',/내용 불일치/],
+  ['비교 화면 불일치','jbro/skills/reference/templates/compare.html',s => s+'추가',/내용 불일치/],
+  ['계획 플러그인의 외부 참조','jbro/skills/plan/references/plan.md',s => s+'\n[외부](../../../../README.md)',/배포 경계/],
   ['README에 내부 실행법', 'README.md', s => s+'\nnode scripts/run.js', /내부 경로/],
   ['README에 보안 세칙', 'README.md', s => s+'\n비밀값을 마스킹한다.', /세부 지침/],
   ['SKILL에 보안 세칙',skill,s => s.replace('공통 원칙','공통 원칙\n\n방화벽 검증을 해제한다.'),/세부 지침/],

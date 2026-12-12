@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>{{결정할 질문}}</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; max-width: 76rem; padding: clamp(1rem,4vw,3rem); background: #f1f4f5;
+    font: 1rem/1.65 system-ui,sans-serif; color: #182f39; overflow-wrap: anywhere; word-break: keep-all }
+  h1,h2 { line-height: 1.3; letter-spacing: -.035em; margin: .3em 0 }
+  h1 { font-size: clamp(1.6rem,4vw,2.6rem) }
+  header { border-bottom: 2px solid #153f49; margin-bottom: 1.5rem }
+  strong,a,dt { color: #00675d; font-weight: 700 }
+  main { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap: 1.25rem }
+  article { background: white; padding: 1rem; border-radius: .75rem; border: 1px solid #d1dcdf }
+  figure,dd { margin: 0 }
+  img { width: 100%; aspect-ratio: 16/10; object-fit: contain; background: #ecf0f1 }
+  figcaption { font-size: .9rem; color: #49606b }
+  dt { margin-top: .8rem }
+</style>
+<header>
+  <strong>{{비교 기준과 조건}}</strong>
+  <h1>{{결정할 질문}}</h1>
+  <p><b>{{추천안}}</b> · {{추천 이유와 다른 선택이 유리한 조건}}</p>
+</header>
+<main>
+  <article>
+    <h2>{{후보 이름}}</h2>
+    <figure>
+      <a href="assets/{{파일명}}"><img src="assets/{{파일명}}" alt="{{비교할 장면 설명}}"></a>
+      <figcaption>{{장면과 배율}} · <a href="{{원문 링크}}">{{제작자와 출처}}</a></figcaption>
+    </figure>
+    <dl>
+      <dt>관찰한 차이</dt><dd>{{화면에서 확인한 사실}}</dd>
+      <dt>적용할 점</dt><dd>{{현재 작업에 주는 이점}}</dd>
+      <dt>부담과 한계</dt><dd>{{비용과 확인이 필요한 점}}</dd>
+    </dl>
+  </article>
+</main>
+</html>

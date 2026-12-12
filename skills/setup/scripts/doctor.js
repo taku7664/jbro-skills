@@ -8,7 +8,6 @@ const {split, existingModules, moduleText} = require('./manage');
 const join = path.join;
 const read = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 const json = file => JSON.parse(read(file).replace(/^\uFEFF/, ''));
-const skills = ['setup','jbro-harness-issue'];
 const registryKey = 'jbro-harness@jbro-harness';
 
 function inventory(root) {
@@ -17,7 +16,7 @@ function inventory(root) {
     for (const item of fs.readdirSync(join(root, folder), {withFileTypes:true})) {
       const name = path.posix.join(folder, item.name);
       if (item.isDirectory()) visit(name);
-      else if (item.isFile() && /\.(js|md|json)$/.test(name)) files.set(name, read(join(root,name)));
+      else if (item.isFile() && /\.(js|md|json|html)$/.test(name)) files.set(name, read(join(root,name)));
       else files.set(name, null);
     }
   }
@@ -43,6 +42,8 @@ function compare(source, installed) {
 
 function diagnose(source, target, home) {
   const claude = target === 'claude';
+  const skills = ['setup','jbro-harness-issue'];
+  if (!claude) skills.push('jbro-plan','jbro-goal','jbro-reference');
   const root = claude ? join(source,'claude') : source;
   const manifest = claude ? '.claude-plugin/plugin.json' : 'plugin.json';
   const file = claude ? 'CLAUDE.md' : 'AGENTS.md';
@@ -51,7 +52,7 @@ function diagnose(source, target, home) {
   const git = (...args) => execFileSync('git',['-C',source,...args],{encoding:'utf8',stdio:'pipe'}).trim();
   if (!fs.existsSync(join(source,'.git')) || git('rev-parse','--show-prefix')) throw Error('원본 저장소 루트를 지정하세요.');
   const result = {target, node:process.version, source, version:expected.version, commit:git('rev-parse','HEAD'),
-    modified:!!git('--no-optional-locks','status','--porcelain','--','skills','templates','claude','plugin.json','.claude-plugin'),
+    modified:!!git('--no-optional-locks','status','--porcelain','--','skills','templates','claude','jbro','plugin.json','.claude-plugin'),
     skills:{}, warnings:[]};
   const warn = msg => result.warnings.push(msg);
   let installation;

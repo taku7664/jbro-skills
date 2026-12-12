@@ -13,20 +13,23 @@ Set-Location -LiteralPath .\jbro-harness
 
 ## Codex에서 로컬 스킬 연결
 
-Windows PowerShell에서 저장소 루트로 이동하세요. 아래 예시는 스킬 두 개를 모두 연결합니다. 필요한 항목만 연결하려면 `$names` 배열에서 사용하지 않을 이름을 빼세요.
+Windows PowerShell에서 저장소 루트로 이동하세요. 아래 예시는 스킬 다섯 개를 모두 연결합니다. 필요한 항목만 연결하려면 `$names` 배열에서 사용하지 않을 이름을 빼세요.
 
 | 배열에 넣을 이름 | 새 세션에 표시되는 이름 | 용도 |
 | --- | --- | --- |
+| jbro-plan | jbro-plan | 사전 조사와 계획 수립 |
+| jbro-reference | jbro-reference | 자료 검색과 시각 비교 |
+| jbro-goal | jbro-goal | 목표 지침과 단계별 문서 작성 |
 | jbro-harness-issue | jbro-harness-issue | 이슈 게시 전 점검 |
 | setup | jbro-harness-setup | 전역 설정 관리 |
 
-작업 원칙을 켜고 이슈를 게시하려면 이슈 스킬도 연결하세요.
+계획 기능을 쓰려면 `jbro-plan`과 `jbro-reference`를 함께 연결하세요. 단계별 문서까지 만들려면 `jbro-goal`도 연결하세요. 작업 원칙을 켜고 이슈를 게시하려면 이슈 스킬도 연결하세요.
 
 ```powershell
 $base = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
 $dest = Join-Path $base 'skills'
 if (!(Test-Path -LiteralPath $dest)) { New-Item -ItemType Directory -Path $dest -ErrorAction Stop }
-$names = @('jbro-harness-issue', 'setup')
+$names = @('jbro-plan', 'jbro-reference', 'jbro-goal', 'jbro-harness-issue', 'setup')
 foreach ($name in $names) {
     $source = (Resolve-Path -LiteralPath "skills/$name" -ErrorAction Stop).Path
     $alias = if ($name -eq 'setup') { 'jbro-harness-setup' } else { $name }
@@ -58,7 +61,7 @@ $source
 
 ```powershell
 $item = Get-Item -LiteralPath $link -Force -ErrorAction Stop
-if ($name -notin @('jbro-harness-issue', 'setup') -or
+if ($name -notin @('jbro-plan', 'jbro-reference', 'jbro-goal', 'jbro-harness-issue', 'setup') -or
     $item.LinkType -ne 'Junction' -or @($item.Target).Count -ne 1 -or
     @($item.Target)[0] -ne $source) { throw '이 저장소의 정션인지 확인할 수 없습니다.' }
 [System.IO.Directory]::Delete($item.FullName, $false)
@@ -70,7 +73,12 @@ Test-Path -LiteralPath (Join-Path $source 'SKILL.md')
 
 ## Claude Code
 
-마켓플레이스 설치 명령은 [시작 안내](../README.md)에 있습니다. 로컬 시험은 저장소 루트에서 `claude --plugin-dir ./claude`로 시작하세요. 설정을 확인하려면 `/jbro-harness:setup 지금 켜진 항목을 보여줘`를 입력하세요.
+마켓플레이스 설치 명령은 [시작 안내](../README.md)에 있습니다. 계획·조사 명령은 `jbro@jbro-harness`, 설정·이슈 명령은 `jbro-harness@jbro-harness`에 있습니다. 두 플러그인을 독립적으로 설치하거나 제거할 수 있습니다.
+
+배포 전에는 저장소 루트에서 아래 명령으로 해당 세션에만 로컬 플러그인을 불러올 수 있습니다.
+
+- 계획과 조사 — `claude --plugin-dir ./jbro`로 시작해 `/jbro:plan 편집기 자동 저장 계획을 짜 줘`를 입력하세요.
+- 설정과 이슈 — `claude --plugin-dir ./claude`로 시작해 `/jbro-harness:setup 지금 켜진 항목을 보여줘`를 입력하세요.
 
 마켓플레이스 설치본은 캐시된 사본을 사용합니다. 새 버전이 게시되면 플러그인 관리 화면에서 업데이트하세요. 전역 설정까지 해제하려면 설정 스킬에서 먼저 해제한 뒤 같은 관리 화면에서 jbro-harness를 제거하세요.
 
