@@ -3,6 +3,7 @@
 const fs=require('node:fs');
 const {projectRoot,hash,read}=require('./files');
 const {analyze}=require('./inventory');
+const {summary}=require('./structure');
 const {preview,start,end}=require('./design');
 const {simulate,audit}=require('./routes');
 const {apply,restore}=require('./apply');
@@ -18,12 +19,13 @@ function context({environment,cwd,conditions,revision,failed,completed,invalidat
 function run([cmd,dir,...args],input) {
   const root=projectRoot(dir);
   switch(cmd) {
+    case 'structure':return summary(analyze(root).structure,input);
     case 'analyze': {
       const data=analyze(root);
       if(args[0]==='--all') return data;
       const prefix=args[0]||'';
-      const relevant=data.facts.filter(f=>f.path.startsWith(prefix) && (prefix || !['code','document','check'].includes(f.kind)));
-      return {root,counts:{files:data.facts.length,links:data.links.length,matches:relevant.length,
+      const relevant=data.facts.filter(f=>f.path.startsWith(prefix) && (prefix || !['code','document','check','media'].includes(f.kind)));
+      return {root,structure:summary(data.structure,{focus:prefix,limit:5}),counts:{files:data.facts.length,links:data.links.length,matches:relevant.length,
         candidates:data.candidates.length,gaps:data.gaps.length,conflicts:data.conflicts.length},
         facts:relevant.slice(0,25),candidates:data.candidates.slice(0,10),
         conflicts:data.conflicts.slice(0,10),gaps:data.gaps.slice(0,10)};
@@ -67,18 +69,21 @@ function run([cmd,dir,...args],input) {
       const data=analyze(root);
       const cfg=JSON.parse(read(root,index));
       const diagnostics=quality(data,cfg,input);
+      const structure=summary(data.structure,input);
       const problems=data.gaps.filter(g=>g.from&&!/진입/.test(g.reason));
-      if(!cfg)return {mode:'existing',verdict:problems.length?'failed':'unverified',diagnostics,total:0,cases:[],coverage:{independent:0,unverified:true},
+      problems.push(...data.structure.problems);
+      if(!cfg)return {structure,mode:'existing',verdict:problems.length?'failed':'unverified',diagnostics,total:0,cases:[],coverage:{independent:0,unverified:true},
         errors:problems,warnings:[...data.gaps.filter(g=>!g.from),...diagnostics.conflicts],routes:'미등록 · 문서만 검사'};
       const out=audit(root,input?.tests,context(input??{}));
-      return {...out,mode:'managed',verdict:out.errors.length?'failed':out.coverage.unverified?'unverified':out.warnings.length||diagnostics.conflicts.length||problems.length?'review':'checked',diagnostics,otherGaps:problems.slice(0,20),
+      out.errors.push(...data.structure.problems);
+      return {...out,structure,mode:'managed',verdict:out.errors.length?'failed':out.coverage.unverified?'unverified':out.warnings.length||diagnostics.conflicts.length||problems.length?'review':'checked',diagnostics,otherGaps:problems.slice(0,20),
         warnings:[...out.warnings,...diagnostics.conflicts],qualityReview:diagnostics.counts.findings+diagnostics.counts.overlap,
         costs:out.cases.map(c=>({route:c.route,automaticChars:c.automaticChars,cost:c.cost})),
         total:out.cases.length,cases:out.cases.filter(c=>c.status!==(cmd==='verify'?'verified':'predicted'))};
     }
     case 'consent': return consent(root,...args);
     case 'observe': return observe(root,args[0],input);
-    default: throw Error('analyze, propose, refactor, preview, simulate, verify, verify-goal, check, apply, restore, consent, observe, improve 중 선택하세요.');
+    default: throw Error('analyze, structure, propose, refactor, preview, simulate, verify, verify-goal, check, apply, restore, consent, observe, improve 중 선택하세요.');
   }
 }
 if(require.main===module) {

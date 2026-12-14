@@ -144,7 +144,11 @@ test('조건부 참조·동일 후보 재개·입력 변경과 금지 동작을 
   install();
   const report=simulate(root,tc);
   assert.ok(report.stages[2].documents.some(d=>d.id==='joint'));
-  const completed=Object.fromEntries(report.stages.slice(0,3).map(s=>[s.id,saveProof(write,s,report.route,tc.revision)]));
+  const completed={};
+  for(let i=0;i<3;i++){
+    const s=simulate(root,{...tc,completed}).stages[i];
+    completed[s.id]=saveProof(write,s,report.route,tc.revision);
+  }
   assert.equal(simulate(root,{...tc,completed}).next,'review');
   assert.equal(simulate(root,{...tc,completed,revision:'v2'}).next,'repair');
   const failure=simulate(root,{...tc,expect:{include:['missing'],exclude:['joint'],maxFiles:1}});

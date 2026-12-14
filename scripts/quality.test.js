@@ -110,7 +110,10 @@ test('조건부 단계, 명시적 선행 실행, 실패 복귀와 근거 파일 
   assert.equal(a.skipped[0].id,'candidate');
   assert.ok(call('simulate',{...q,conditions:[]}).stages.some(s=>s.id==='candidate'));
   const completed={};
-  for(const s of a.stages)completed[s.id]=saveProof(write,s,a.route,q.revision);
+  for(let i=0;i<a.stages.length;i++){
+    const s=call('simulate',{...q,completed}).stages[i];
+    completed[s.id]=saveProof(write,s,a.route,q.revision);
+  }
   assert.equal(call('simulate',{...q,completed}).next,null);
   assert.equal(call('simulate',{...q,completed,failed:'review'}).next,'baseline');
   write('review.json','수정');

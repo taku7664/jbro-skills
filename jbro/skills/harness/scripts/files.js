@@ -35,7 +35,7 @@ function safePart(name) {
     !/[. ]$/.test(name) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name);
 }
 
-function resolveFile(root, name) {
+function resolveFile(root, name, directory=false) {
   if (typeof name !== 'string' || !name.split('/').every(safePart)) throw Error('허용되지 않은 경로');
   let cursor = root;
   const parts = name.split('/');
@@ -43,7 +43,7 @@ function resolveFile(root, name) {
     cursor = path.join(cursor,part);
     const info = fs.lstatSync(cursor,{throwIfNoEntry:false});
     if (!info) continue;
-    if (info.isSymbolicLink() || (i === parts.length-1 ? !info.isFile() || info.nlink !== 1 :
+    if (info.isSymbolicLink() || (!directory && i === parts.length-1 ? !info.isFile() || info.nlink !== 1 :
         !info.isDirectory() || fs.existsSync(path.join(cursor,'.git'))))
       throw Error('연결·중첩 저장소·비정상 대상 거절: '+name);
   }

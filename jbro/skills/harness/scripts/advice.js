@@ -5,14 +5,33 @@ const {assert}=require('./design');
 const {fixture,entry}=require('./reading');
 
 // Document shape is evidence for review, never permission to rewrite.
-function layouts(facts,links) {
+function layouts(facts,links,structure) {
+  const signals=new Map();
+  function evidence(dir,kind,file) {
+    if(dir==='.'||!dir)return;
+    if(!signals.has(dir))signals.set(dir,[]);
+    const group=signals.get(dir);
+    if(group.length<4&&!group.some(s=>s.kind===kind))group.push({kind,file});
+  }
+  for(const link of links) {
+    if(path.dirname(link.from)!==path.dirname(link.to))
+      evidence(path.dirname(link.from),'outbound-document',link.from);
+  }
+  for(const edge of structure.edges){
+    if(edge.status!=='linked')continue;
+    if(['execute','script','build'].includes(edge.kind))evidence(path.dirname(edge.to),'entrypoint',edge.to);
+    if(path.dirname(edge.from)!==path.dirname(edge.to))evidence(path.dirname(edge.from),'dependency',edge.from);
+  }
   const folders=new Map(),areas=new Set();
   for(const f of facts) {
     const dir=path.dirname(f.path);
     if(f.kind==='document' && dir!=='.') folders.set(dir,(folders.get(dir)||0)+1);
-    if(f.kind==='entry' && dir!=='.') areas.add(dir);
+    if(f.kind==='entry' && dir!=='.'){areas.add(dir);evidence(dir,'guidance',f.path);}
+    if(f.kind==='config'&&path.basename(f.path)==='package.json'&&f.scripts?.length&&dir!=='.'){
+      areas.add(dir);evidence(dir,'scripts',f.path);
+    }
     const domain=f.path.match(/^(.*?(?:plugins|packages|features|services|apps)\/[^/]+)\//);
-    if(domain) areas.add(domain[1]);
+    if(domain&&signals.has(domain[1]))areas.add(domain[1]);
   }
   const existing=[...folders].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([dir,count])=>({dir,count}));
   const common=links.filter(l=>path.dirname(l.from)!==path.dirname(l.to)).length;
@@ -25,7 +44,7 @@ function layouts(facts,links) {
     {id:'hybrid',benefit:'공통 규칙은 루트, 기능별 절차는 담당 폴더 가까이 배치',cost:'영역 간 참조와 중복 검사 필요',
       paths:['.jbro-harness/rules',...[...areas].slice(0,8).map(dir=>dir+'/.jbro-harness/actions')]}
   ];
-  return {recommended,evidence:{areas:areas.size,existing,crossFolderLinks:common},
+  return {recommended,evidence:{areas:areas.size,existing,crossFolderLinks:common,owners:[...areas].slice(0,8).map(directory=>({directory,signals:signals.get(directory)})),status:'candidate'},
     alternatives:alternatives.sort((a,b)=>Number(b.id===recommended)-Number(a.id===recommended))};
 }
 
@@ -107,16 +126,17 @@ function advice(data,activities=[],config) {
   assert(Array.isArray(activities),'활동 목록을 확인하세요.');
   for(const activity of activities) {
     const {source,signals,evidence}=activity;
-    assert(known.get(source)?.revision && /\.md$/i.test(source) && signals &&
+    const fact=known.get(source);
+    assert((fact?.revision||fact?.inspection==='static')&&signals &&
       Object.keys(signals).every(k=>['repeated','independent','hasInput','hasStop','staged','deterministic',
         'sharedRule','testable','regression'].includes(k)&&typeof signals[k]==='boolean') &&
       typeof evidence==='string' && evidence.trim() && evidence.length<=180,'활동 원본·판단 근거·조건 확인 필요');
     const existingSkills=[...(inbound.get(source)||[])].filter(p=>known.get(p)?.kind==='skill');
     const result=classify(signals);
     const kind=result==='skill'&&existingSkills.length?'keep':result;
-    actions.push({source,kind,existingSkills,evidence,reason:reasons[kind],retainWorkflow:kind==='skill'&&!!signals.staged});
+    actions.push({source,kind,existingSkills,evidence,reason:reasons[kind],...(!/\.md$/i.test(source)?{needsDocument:true}:{}),retainWorkflow:kind==='skill'&&!!signals.staged});
     hints.delete(source);
   }
-  return {layout:layouts(data.facts,data.links),candidates,actions,review:[...hints.values()]};
+  return {layout:layouts(data.facts,data.links,data.structure),candidates,actions,review:[...hints.values()]};
 }
 module.exports={advice};

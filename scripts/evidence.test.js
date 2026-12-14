@@ -12,10 +12,13 @@ const {fixture,trials}=require('./project-fixture');
 function policy() {
   return {risk:'validator',oracle:'설계자가 승인한 부품별 색과 배경 역할표',inputs:['layout.json'],
     targets:['modal'],outside:[{id:'gamepad',reason:'실기 조작은 별도 제품 검사'}],
+    coverage:{discovery:{fixed:'단일 고정 표본의 역할 교환 시험'},requirements:[
+      {id:'role',source:'역할표',claim:'허용된 조합 유지',targets:['modal'],level:'execution',modes:['swap']}
+    ]},
     checks:[
-      {id:'visible',target:'modal',kind:'normal',expected:'paper'},
-      {id:'swapped',target:'modal',kind:'mutation',control:'visible',fault:'swap modal layers',expected:'wrong-role'},
-      {id:'restored',target:'modal',kind:'recovery',control:'visible',mutation:'swapped',expected:'paper'}
+      {id:'visible',requirement:'role',target:'modal',kind:'normal',expected:'paper'},
+      {id:'swapped',target:'modal',kind:'mutation',requirement:'role',mode:'swap',control:'visible',fault:'swap modal layers',expected:'wrong-role'},
+      {id:'restored',target:'modal',kind:'recovery',requirement:'role',control:'visible',mutation:'swapped',expected:'paper'}
     ]};
 }
 // Outcomes come from running a small checker on two independent inputs.
@@ -49,7 +52,9 @@ function setup(t,contract=true) {
   const input={request:tc.request,revision:'build-1'};
   const sim=call('simulate',input);
   function submit(stage,rows=observe(),route=sim.route,patch={}) {
-    const data={version:1,route,stage:stage.id,revision:input.revision,fingerprint:stage.fingerprint,results:rows,...patch};
+    const data={version:1,route,stage:stage.id,revision:input.revision,fingerprint:stage.fingerprint,
+      results:rows.map(row=>({level:'execution',...row})),
+      review:{probe:'대조 표본에서 두 값 모두 비워 보기',observed:'검사기가 두 값 누락을 거부함',outcome:'clear'},...patch};
     const raw=JSON.stringify(data),file=stage.id+'.json';
     fs.writeFileSync(path.join(out,file),raw);
     return {fingerprint:stage.fingerprint,proof:{file,hash:hash(raw)}};
@@ -182,9 +187,11 @@ test('검사 대상별 분모와 실제 원본의 지문을 대조하고 빠진 
   const rule=policy();
   rule.artifacts=['view.png'];
   rule.targets.push('inventory');
-  rule.checks.push({id:'items',target:'inventory',kind:'normal',expected:2},
-    {id:'empty',target:'inventory',kind:'mutation',fault:'누락',expected:'count-mismatch',control:'items'},
-    {id:'recount',target:'inventory',kind:'recovery',control:'items',mutation:'empty',expected:2});
+  rule.coverage.requirements.push({id:'count',source:'목록 표본',claim:'항목 수 일치',
+    targets:['inventory'],level:'execution',modes:['remove']});
+  rule.checks.push({id:'items',target:'inventory',kind:'normal',requirement:'count',expected:2},
+    {id:'empty',target:'inventory',kind:'mutation',requirement:'count',mode:'remove',fault:'누락',expected:'count-mismatch',control:'items'},
+    {id:'recount',target:'inventory',kind:'recovery',requirement:'count',control:'items',mutation:'empty',expected:2});
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({version:1,id:'ui',phases:[{id:'draw',dependsOn:[],evidence:rule}]}));
   const media=Buffer.from([0,12,240,8]);
   const file=path.join(out,'view.png');fs.writeFileSync(file,media);
@@ -205,27 +212,17 @@ test('검사 대상별 분모와 실제 원본의 지문을 대조하고 빠진 
   assert.equal(verify(empty).verified,false);
 });
 
-test('배포 검수표로 GOAL을 검증하고 결함을 놓친 결과는 재검수한다',t=>{
-  const {root,out,submit}=setup(t);
-  fs.mkdirSync(path.join(root,'ui'));fs.mkdirSync(path.join(root,'tools'));
-  fs.writeFileSync(path.join(root,'ui/modal.json'),'{"panel":"paper","backdrop":"dim"}');
-  fs.writeFileSync(path.join(root,'tools/check-role.js'),
-    "module.exports=sample=>sample.panel==='paper'&&sample.backdrop==='dim';");
-  const checker=require(path.join(root,'tools/check-role.js'));
-  for(const dir of ['../skills/jbro-harness','../jbro/skills/harness']){
-    fs.writeFileSync(path.join(out,'checks.json'),fs.readFileSync(require.resolve(dir+'/templates/checks.json')));
-    const cli=(completed,status)=>{
-      const r=spawnSync(process.execPath,[require.resolve(dir+'/scripts/project.js'),'verify-goal',root,out],
-        {input:JSON.stringify({revision:'build-1',completed}),encoding:'utf8'});
-      assert.equal(r.status,status,r.stderr||r.stdout);
-      return JSON.parse(r.stdout);
-    };
-    const first=cli({},1);
-    assert.deepEqual(first.ready,['roles']);
-    const send=check=>({roles:submit(first.stages[0],observe(check).map((row,i)=>({
-      ...row,id:['correct','swap','restore'][i],target:'item-modal'
-    })),first.route)});
-    assert.equal(cli(send(checker),0).verified,true);
-    assert.deepEqual(cli(send(()=>true),1).reopened,['roles']);
-  }
+test('프로젝트 경로와 check도 빠진 실패 유형과 미등록 사용처를 표시한다',t=>{
+  const {input,call,write,d,verify}=setup(t);
+  const rule=d.expectations[0].expect.evidence.inspect;
+  rule.coverage.requirements[0].modes.push('remove');
+  rule.coverage.discovery={directory:'docs',suffixes:['.md'],entries:[{key:'docs/pr.md',targets:['modal']}]};
+  write('.jbro-harness/expectations.json',JSON.stringify(d.expectations));
+  write('docs/extra.md','New');
+  const stage=call('simulate',input).stages[0];
+  assert.deepEqual(stage.coverage.requirements[0].missing,['remove']);
+  const report=call('check',input);
+  assert.match(JSON.stringify(report.errors),/extra.md/);
+  assert.match(JSON.stringify(report.errors),/remove/);
+  assert.equal(verify().verified,false);
 });

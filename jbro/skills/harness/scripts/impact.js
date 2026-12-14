@@ -49,6 +49,12 @@ function impact(root,data,docs,result,change,moved,operations) {
         errors.push({file,line,target,reason:'변경 후 참조 또는 절 누락'});
     }
     if(!names.size)continue;
+    // Bare references in metadata and code spans cannot be safely rewritten as links.
+    for(const match of body.matchAll(/(?:\x60|^\s*[\w.-]+:\s*["']?)([^\s\x60"']+\.md)(?=\x60|["'\s#]|$)/gmi)){
+      const value=match[1];
+      if(moved.has(value)||moved.has(path.join(path.dirname(file),value)))
+        errors.push({file,reason:'본문 경로 또는 메타데이터 참조를 먼저 검토하세요.'});
+    }
     for(const match of body.matchAll(/(?:\[\[|(?:href|src)=["'])([^"'\]|\n]+)(?=["'\]|])/gi)){
       const value=match[1].split('#')[0];
       if([...names].some(old=>old===value||old===value+'.md'||old===path.join(path.dirname(file),value)
@@ -56,26 +62,7 @@ function impact(root,data,docs,result,change,moved,operations) {
         errors.push({file,reason:'위키 또는 HTML 참조를 먼저 검토하세요.'});
     }
   }
-  if(names.size)for(const fact of data.facts){
-    if(fact.path===index||!['config','code','check'].includes(fact.kind))continue;
-    let source;
-    try {source=read(root,fact.path);} catch {
-      errors.push({file:fact.path,reason:'참조 조사 불가 · 이동 보류'});continue;
-    }
-    if(!source)continue;
-    const normalized=source.replaceAll('\\','/').toLowerCase();
-    for(const old of names){
-      const base=path.basename(old).toLowerCase();
-      if(!normalized.includes(base))continue;
-      const folder=path.dirname(fact.path);
-      const local=path.relative(folder,old).toLowerCase();
-      if(!normalized.includes(old.toLowerCase())&&!normalized.includes(local)&&!normalized.includes('/'+base)&&
-        !normalized.includes('"'+base+'"')&&!normalized.includes("'"+base+"'"))continue;
-      const matched=normalized.split('\n').findIndex(l=>l.includes(base));
-      consumers.push({file:fact.path,line:matched+1,document:old,revision:hash(source)});
-      errors.push({file:fact.path,line:matched+1,target:old,reason:'코드·설정의 문서 참조 확인 필요'});
-    }
-  }
+  checkConsumers(root,data,names,errors,consumers);
   for(const op of operations)if(op.kind==='skill'||op.kind==='dedupe')dependencies.add(op.source||op.to);
   if(result.has(index)){
     const config=JSON.parse(result.get(index));
@@ -94,4 +81,52 @@ function impact(root,data,docs,result,change,moved,operations) {
   const inputs=[...dependencies].sort().map(f=>[f,docs.has(f)?hash(docs.get(f)):null]);
   return {errors,inputs,consumers};
 }
-module.exports={registerParts,impact};
+
+function checkConsumers(root,data,names,errors,consumers,skip=new Set()) {
+  if(names.size)for(const fact of data.facts){
+    if(skip.has(fact.path)||fact.path===index||!['config','code','check'].includes(fact.kind))continue;
+    let source;
+    try {source=read(root,fact.path);} catch {
+      errors.push({file:fact.path,reason:'참조 조사 불가 · 이동 보류'});continue;
+    }
+    if(!source)continue;
+    const normalized=source.replaceAll('\\','/').toLowerCase();
+    for(const old of names){
+      const base=path.basename(old).toLowerCase();
+      if(!normalized.includes(base))continue;
+      const folder=path.dirname(fact.path);
+      const local=path.relative(folder,old).toLowerCase();
+      if(!normalized.includes(old.toLowerCase())&&!normalized.includes(local)&&!normalized.includes('/'+base)&&
+        !normalized.includes('"'+base+'"')&&!normalized.includes("'"+base+"'"))continue;
+      const matched=normalized.split('\n').findIndex(l=>l.includes(base));
+      consumers.push({file:fact.path,line:matched+1,document:old,revision:hash(source)});
+      errors.push({file:fact.path,line:matched+1,target:old,reason:'코드·설정의 문서 참조 확인 필요'});
+    }
+  }
+}
+
+// The reverse operation must not remove a target now used by a later edit.
+function guardRestore(root,change) {
+  const changed=new Set(change.map(c=>c.file));
+  const docs=new Map(change.filter(c=>/\.md$/i.test(c.file)).map(c=>[c.file,c.after]));
+  if(!docs.size)return;
+  const data=require('./inventory').analyze(root);
+  const removed=new Set([...docs].filter(([,body])=>body===null).map(([file])=>file));
+  const errors=[];
+  for(const [file,body] of data.texts){
+    if(changed.has(file))continue;
+    for(const {target,anchor} of [...references(body,file),...imports(body,file)]){
+      if(!docs.has(target))continue;
+      if(removed.has(target)||anchor&&!headings(docs.get(target)).some(h=>h.key===anchor))
+        errors.push({file,target});
+    }
+    for(const old of removed){
+      const rel=path.relative(path.dirname(file),old);
+      if(body.includes(old)||body.includes(rel)||body.includes('[['+path.basename(old,'.md')+']]'))
+        errors.push({file,target:old});
+    }
+  }
+  checkConsumers(root,data,removed,errors,[],changed);
+  assert(!errors.length,'복원 후 참조 손상 가능 · 후속 변경 보존: '+(errors[0]?.file||''));
+}
+module.exports={registerParts,impact,guardRestore};

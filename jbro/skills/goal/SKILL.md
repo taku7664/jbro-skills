@@ -13,6 +13,7 @@ description: /jbro:goal 또는 큰 목표를 단계별 실행 문서와 재개 �
 
 - 목표를 나누거나 이전 계획을 이어 갈 때 [작성·갱신·재개 절차](references/workflow.md)를 따릅니다.
 - 단계별 통과 조건을 작성하거나 기존 완료를 재평가할 때 [인수와 철회](references/acceptance.md)를 확인합니다.
+- 여러 요구사항의 검수표를 만들거나 최종 인수할 때 [검사 누락과 반례 확인](references/coverage.md)을 따릅니다.
 - 검증 도구를 만들거나 변경하는 단계에는 [결함 주입 검수](references/mutation.md)를 적용합니다.
 - 자료를 활용했다면 [조사 기록 양식](templates/RESEARCH.md)에 원문, 확인한 사실과 적용 범위를 정리하고 결정과 단계에 연결합니다.
 - 전체 지침과 결정 기록은 [목표 문서 양식](templates/GOAL.md)에, 각 단계의 작업과 검수 조건은 [단계 문서 양식](templates/phase.md)에 작성합니다.

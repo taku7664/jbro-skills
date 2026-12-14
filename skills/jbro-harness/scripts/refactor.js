@@ -48,7 +48,7 @@ function plan(root,input={}) {
   const operations=input.operations??[];
   assert(Array.isArray(operations),'변경 목록 확인 필요');
   const diagnostics=quality(data,config,input);
-  const review={...report,diagnostics,gaps:data.gaps,conflicts:diagnostics.conflicts,operations};
+  const review={...report,structure:require('./structure').summary(data.structure,input),diagnostics,gaps:[...data.gaps,...data.structure.problems],conflicts:diagnostics.conflicts,operations};
   if(input.improve)review.improvements=improvements(root,input.improve);
   else if(data.facts.some(f=>f.path==='MISTAKES.md')){
     // Only summary indicators belong in a structural improvement proposal.
