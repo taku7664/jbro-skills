@@ -2,7 +2,7 @@
 
 프로젝트에 이미 있는 문서는 경로로 연결합니다. 새로 작성할 때는 독립적으로 판단하거나 검수할 일만 나눕니다. 입력은 [예시](../templates/example.json)를 참고해 전체 설계를 JSON 한 개로 작성합니다. 예시 정책을 근거 없이 이식하지 않습니다.
 
-- [독립 검수 기준](contracts.md)에 따라 초안의 `expectations`를 먼저 정합니다. 조건부 단계와 실패 복귀도 이 기준으로 검토합니다.
+- [독립 검수 기준](contracts.md)에 따라 초안의 `expectations`를 먼저 정합니다. 조건부 단계와 실패 복귀도 이 기준으로 검토합니다. 완료를 자동으로 대조할 단계는 [근거 기준](evidence.md)을 추가합니다.
 - `modules`의 항목은 소문자·숫자·붙임표로 된 고유 `id`, `title`, `kind`를 가집니다. 기존 파일이면 `source`에 루트 기준 Markdown 경로를 씁니다. 본문은 복사하지 않습니다.
 - 새 문서에는 목적 `purpose`, 적용 범위 `scope`, 인접 업무 안내 `exclude`, 본문 `body`를 씁니다. 기준과 이유는 rule, 할 일은 action, 판정은 check, 형식은 reference입니다. reference를 제외하고 `check`에 검수나 위반 시 처리를 적습니다.
 - 생성 위치는 기본적으로 `.jbro-harness/ID.md`입니다. 새 모듈의 `location`에 `.jbro-harness/rules/security.md`나 `plugins/rig/.jbro-harness/actions/inspect.md`를 지정할 수 있습니다. 기존 자료는 `source`로 연결하고 이미 관리 중인 파일은 [이동 절차](refactor.md)를 사용합니다.

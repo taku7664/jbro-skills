@@ -61,4 +61,20 @@ function read(root,name) {
   return text;
 }
 
-module.exports = {rootAt,projectRoot,safePart,resolveFile,read,hash,norm,size};
+// Stream media and other proof inputs without interpreting or returning their contents.
+function fileHash(root,name,requireContent=false) {
+  const file=resolveFile(root,name);
+  const fd=fs.openSync(file,'r');
+  try {
+    const before=fs.fstatSync(fd,{bigint:true});
+    if(requireContent&&before.size===0n)throw Error('빈 증거 원본');
+    const digest=createHash('sha256');
+    const buffer=Buffer.allocUnsafe(64*1024);
+    for(let n;(n=fs.readSync(fd,buffer))>0;)digest.update(buffer.subarray(0,n));
+    const after=fs.fstatSync(fd,{bigint:true});
+    if(before.mtimeNs!==after.mtimeNs||before.size!==after.size)throw Error('증거 파일 변경');
+    return digest.digest('hex');
+  } finally {fs.closeSync(fd);}
+}
+
+module.exports = {fileHash,rootAt,projectRoot,safePart,resolveFile,read,hash,norm,size};

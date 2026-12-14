@@ -4,10 +4,10 @@ const path = require('node:path').posix;
 const {execFileSync} = require('node:child_process');
 
 const routes = {
-  'jbro-plan': ['plan.md','handoff.md'],
-  'jbro-goal': ['workflow.md','templates/GOAL.md','templates/phase.md','templates/RESEARCH.md'],
+  'jbro-plan': ['plan.md','handoff.md','acceptance.md'],
+  'jbro-goal': ['workflow.md','acceptance.md','mutation.md','templates/GOAL.md','templates/phase.md','templates/RESEARCH.md'],
   'jbro-reference': ['research.md','compare.md','templates/compare.html'],
-  'jbro-harness': ['discover.md','quality.md','propose.md','refactor.md','compose.md','simulate.md','maintain.md','observe.md','scripts/project.js'],
+  'jbro-harness': ['discover.md','quality.md','propose.md','refactor.md','compose.md','simulate.md','evidence.md','goal.md','maintain.md','observe.md','scripts/project.js'],
 };
 const detail = /--(?:body-file|apply|title|required|title-prefix|checklist)\b|(?:비밀값|민감정보|토큰|권한|방화벽|인증서)[^\n]*(?:한다|하라|말라|하세요|금지)[.。]?\s*$/im;
 const policy = /매개변수 바인딩|서버에서 요청별|키 폐기|무단 접근|인증서 검증|권한 확대|프롬프트 인젝션|HTML에 도달/;

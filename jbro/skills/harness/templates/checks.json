@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "modal",
+  "phases": [
+    {
+      "id": "roles",
+      "dependsOn": [],
+      "evidence": {
+        "risk": "validator",
+        "oracle": "승인한 역할표에서 모달 본체는 paper, 배경은 dim",
+        "inputs": [
+          "ui/modal.json",
+          "tools/check-role.js"
+        ],
+        "targets": [
+          "item-modal"
+        ],
+        "outside": [
+          {
+            "id": "gamepad",
+            "reason": "실물 패드 조작은 별도 제품 QA로 합의함"
+          }
+        ],
+        "checks": [
+          {
+            "id": "correct",
+            "kind": "normal",
+            "target": "item-modal",
+            "expected": "paper"
+          },
+          {
+            "id": "swap",
+            "kind": "mutation",
+            "target": "item-modal",
+            "control": "correct",
+            "fault": "모달 본체와 배경 역할 교환",
+            "expected": "wrong-role"
+          },
+          {
+            "id": "restore",
+            "kind": "recovery",
+            "target": "item-modal",
+            "control": "correct",
+            "mutation": "swap",
+            "expected": "paper"
+          }
+        ]
+      }
+    }
+  ]
+}

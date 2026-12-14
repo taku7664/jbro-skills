@@ -3,7 +3,8 @@
 const path = require('node:path').posix;
 const {read,hash,size} = require('./files');
 const {graph,index,key,inspectText,entry,assert} = require('./design');
-const {contracts,boundaries,proofValid,readingCost}=require('./contracts');
+const {contracts,boundaries,readingCost}=require('./contracts');
+const {stagePolicy,inputHashes,inspectProof}=require('./evidence');
 
 function load(root) {
   const config=JSON.parse(read(root,index));
@@ -38,7 +39,7 @@ function entries(root,env,cwd,reader=read) {
   return files;
 }
 
-function simulate(root,input,config=load(root),reader=read) {
+function simulate(root,input,config=load(root),reader=read,proofRoot=root) {
   const {modules,routes,required}=graph(config);
   const route=routes.find(r=>r.requests.some(q=>key(q)===key(input.request||'')));
   const chosen=input.route ? routes.find(r=>r.id===input.route):route;
@@ -50,9 +51,17 @@ function simulate(root,input,config=load(root),reader=read) {
   const available=new Map(auto), excluded=[], stages=[], seen=new Set();
   const agent=auto.get('AGENTS.md')||'';
   assert(agent && entry(agent,{modules,routes,required},config.entry).text===agent,'진입점과 경로표 불일치');
-  const base=[...auto.values()].map(hash);
-  let previous=hash(JSON.stringify([chosen,base,input.revision,flags]));
-  let allowResume=!!input.revision;
+  const expectations=contracts(root,reader).filter(t=>key(t.request)===key(input.request||'') &&
+    (!t.environment||t.environment===(input.environment||'codex')) && (!t.cwd||t.cwd===input.cwd) &&
+    JSON.stringify(t.conditions||[])===JSON.stringify(flags)).map(t=>t.expect);
+  const base=[...auto].map(([file,body])=>[file,hash(body)]);
+  const operation={root,request:key(input.request||''),environment:input.environment||'codex',cwd:input.cwd||'',
+    revision:input.revision,route:chosen.id,flags};
+  const routeCriteria=expectations.map(({evidence,...criteria})=>criteria);
+  let previous=hash(JSON.stringify([operation,chosen,base,routeCriteria]));
+  let allowResume=true;
+  const revoked=input.invalidated??[];
+  assert(Array.isArray(revoked)&&revoked.every(x=>typeof x==='string'),'철회할 단계 ID 확인 필요');
   function stage(id,reason) {
     const documents=[],visited=new Set();
     function open(name,because) {
@@ -72,10 +81,20 @@ function simulate(root,input,config=load(root),reader=read) {
     }
     for(const common of required) open(common,'공통');
     open(id,reason);
-    previous=hash(JSON.stringify([previous,documents.map(d=>[d.file,config.revisions[d.file]])]));
-    const evidence=input.completed?.[id];
-    allowResume=allowResume && evidence?.fingerprint===previous && proofValid(root,evidence?.proof);
-    stages.push({id,documents,fingerprint:previous,resume:!!allowResume});
+    const rule=stagePolicy(expectations,id);
+    const inputs=inputHashes(root,rule,reader);
+    previous=hash(JSON.stringify([previous,id,rule,inputs,documents.map(d=>[d.file,config.revisions[d.file]])]));
+    const evidence=Object.hasOwn(input.completed||{},id)?input.completed[id]:undefined;
+    const proof=inspectProof(rule,{route:chosen.id,stage:id,revision:input.revision,fingerprint:previous},
+      evidence?.proof,proofRoot);
+    if(inputs.some(([,digest])=>digest===null))proof.issues.push('검증 대상 파일 누락 또는 확인 불가');
+    if(evidence&&evidence.fingerprint!==previous)proof.issues.push('이전 단계·입력·검사 기준 변경');
+    if(revoked.includes(id))proof.issues.push('완료 판정 철회');
+    proof.valid=!proof.issues.length;
+    if(!allowResume)proof.blockedBy=stages.find(s=>!s.resume)?.id;
+    allowResume=allowResume&&proof.valid;
+    stages.push({id,documents,fingerprint:previous,resume:allowResume,proof,
+      ...(rule?{risk:rule.risk,outside:rule.outside||[]}:{} )});
   }
   const skipped=[],executed=new Set(),unmodeled=[];
   function execute(id,reason) {
@@ -96,6 +115,9 @@ function simulate(root,input,config=load(root),reader=read) {
   for(const id of chosen.actions) execute(id,'요청 · '+chosen.id);
   if(unmodeled.length)return {status:'unresolved',route:chosen.id,unmodeled,
     reason:'본문의 분기를 when 또는 unless 조건으로 먼저 명시하세요.'};
+  const selected=new Set(stages.map(s=>s.id));
+  assert(revoked.every(id=>selected.has(id)),'철회 대상이 현재 실행 경로에 없습니다.');
+  if(input.completed)assert(Object.keys(input.completed).every(id=>selected.has(id)),'현재 경로 밖의 완료 근거');
   const violations=boundaries(input.request||'',stages,modules);
   const cost=readingCost(stages,auto);
   if(input.failed) {
@@ -104,15 +126,16 @@ function simulate(root,input,config=load(root),reader=read) {
     const target=modules.get(input.failed).recoverTo||input.failed;
     const back=stages.findIndex(s=>s.id===target);
     assert(back>=0 && back<=at,'생략된 복귀 단계 확인 필요');
-    for(const stage of stages.slice(back))stage.resume=false;
+    for(const stage of stages.slice(back)){
+      stage.resume=false;
+      stage.proof.issues.push('실패 단계에서 복귀: '+input.failed);
+      stage.proof.valid=false;
+    }
   }
   const measure=map=>[...map.values()].reduce((sum,text)=>sum+size(text).chars,0);
-  const expectations=contracts(root,reader).filter(t=>key(t.request)===key(input.request||'') &&
-    (!t.environment||t.environment===(input.environment||'codex')) && (!t.cwd||t.cwd===input.cwd) &&
-    JSON.stringify(t.conditions||[])===JSON.stringify(flags)).map(t=>t.expect);
-  const verified=expectations.length>0;
+  const routeVerified=expectations.length>0;
   const review=[];
-  if(!verified)review.push('해당 요청·조건에 독립 검수 기준이 없음');
+  if(!routeVerified)review.push('해당 요청·조건에 독립 검수 기준이 없음');
   if(stages.some(s=>/^(commit|publish|deploy)$/.test(s.id)) &&
     [...modules.values()].some(m=>m.kind==='rule'&&/security|보안|민감정보/.test(m.id+' '+m.title)) &&
     ![...seen].some(id=>/security|보안|민감정보/.test(id+' '+modules.get(id).title)))
@@ -124,7 +147,15 @@ function simulate(root,input,config=load(root),reader=read) {
     cost.chars>t.maxChars||cost.perStage.some(s=>s.addedLines>t.maxStageLines));
   const wrongStop=expectations.some(t=>t.stop!==undefined && chosen.stop!==t.stop);
   const unexpected=expectations.some(t=>t.sequence&&JSON.stringify(stages.map(s=>s.id))!==JSON.stringify(t.sequence));
-  return {verified,review,violations,cost,skipped,status:violations.length||missing.length||extra.length||over||wrongStop||unexpected?'failed':'predicted',
+  const routeFailed=!!(violations.length||missing.length||extra.length||over||wrongStop||unexpected);
+  if(routeFailed)for(const stage of stages)stage.resume=false;
+  const verified=routeVerified&&!routeFailed&&stages.every(s=>s.resume);
+  const verification={completed:stages.filter(s=>s.resume).length,required:stages.length,
+    missingPolicies:stages.filter(s=>!s.risk).map(s=>s.id)};
+  const reopened=stages.filter(s=>!s.resume&&Object.hasOwn(input.completed||{},s.id)).map(s=>s.id);
+  const completion=verified?'verified':reopened.length?'reopened':routeFailed?'failed':'unverified';
+  return {verified,verification,routeVerified:routeVerified&&!routeFailed,completion,reopened,review,violations,cost,skipped,
+    status:routeFailed?'failed':'predicted',
     route:chosen.id,reason:route?'등록 요청과 일치':input.reason,auto:[...auto.keys()],
     automaticChars:measure(auto),additionalChars:measure(available)-measure(auto),
     stages,next:stages.find(s=>!s.resume)?.id??null,excluded,

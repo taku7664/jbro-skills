@@ -44,4 +44,17 @@ function trials() {
     include:[...include,...actions],exclude,stop,sequence:id==='repair'?['repair','baseline','candidate','review']:actions
   }}));
 }
-module.exports={fixture,trials};
+function evidenceFor(sequence) {
+  return Object.fromEntries(sequence.map(id=>[id,{
+    risk:'standard',oracle:'고정된 후보 수 사례',inputs:['docs/pr.md'],targets:['candidate'],
+    checks:[{id:'count',target:'candidate',kind:'normal',expected:1}]
+  }]));
+}
+function saveProof(write,stage,route,revision) {
+  const file=stage.id+'.json';
+  const data=JSON.stringify({version:1,route,revision,stage:stage.id,fingerprint:stage.fingerprint,
+    results:[{id:'count',target:'candidate',kind:'normal',status:'PASS',actual:1}]});
+  write(file,data);
+  return {fingerprint:stage.fingerprint,proof:{file,hash:require('node:crypto').createHash('sha256').update(data).digest('hex')}};
+}
+module.exports={fixture,trials,evidenceFor,saveProof};

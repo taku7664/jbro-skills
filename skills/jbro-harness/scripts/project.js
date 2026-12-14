@@ -1,19 +1,18 @@
 'use strict';
 
 const fs=require('node:fs');
-const {projectRoot,hash}=require('./files');
+const {projectRoot,hash,read}=require('./files');
 const {analyze}=require('./inventory');
 const {preview,start,end}=require('./design');
 const {simulate,audit}=require('./routes');
 const {apply,restore}=require('./apply');
 const {consent,observe,improvements}=require('./observations');
 const {index}=require('./design');
-const {read}=require('./files');
 const {quality}=require('./quality');
 const {propose,refactor}=require('./refactor');
 
-function context({environment,cwd,conditions,revision,failed,completed}) {
-  return {environment,cwd,conditions,revision,failed,completed};
+function context({environment,cwd,conditions,revision,failed,completed,invalidated}) {
+  return {environment,cwd,conditions,revision,failed,completed,invalidated};
 }
 
 function run([cmd,dir,...args],input) {
@@ -41,15 +40,27 @@ function run([cmd,dir,...args],input) {
     }
     case 'apply': return apply(root,input,args[0],args[1]);
     case 'restore': return restore(root,...args);
+    case 'verify-goal':
+      if(!args[0]||args.length>2)throw Error('verify-goal ROOT PLAN_DIR [PROOF_DIR]');
+      return require('./goal').verifyGoal(root,args[0],args[1],input);
+    case 'verify':
     case 'simulate': {
-      if(!input.cases) return simulate(root,input);
+      if(args.length>1)throw Error('근거 폴더는 하나만 지정하세요.');
+      const proofRoot=args[0]?projectRoot(args[0]):root;
+      const evaluate=q=>{
+        const result=simulate(root,q,undefined,read,proofRoot);
+        if(cmd==='verify')return {...result,routeStatus:result.status,status:result.verified?'verified':'failed'};
+        return result;
+      };
+      if(!input.cases)return evaluate(input);
+      if(!Array.isArray(input.cases)||!input.cases.length)throw Error('검사할 사례가 없습니다.');
       const cases=input.cases.map(item=>{
-        const out=simulate(root,{...context(input),...(typeof item==='string'?{request:item}:item)});
+        const out=evaluate({...context(input),...(typeof item==='string'?{request:item}:item)});
         if(out.status!=='predicted')return out;
         return {route:out.route,stages:out.stages.map(s=>s.id),stop:out.stop,
-          chars:out.automaticChars+out.additionalChars,status:out.status,verified:out.verified,review:out.review,cost:out.cost};
+          chars:out.automaticChars+out.additionalChars,status:out.status,verified:out.verified,routeVerified:out.routeVerified,completion:out.completion,review:out.review,cost:out.cost};
       });
-      return {cases,errors:cases.filter(c=>c.status!=='predicted')};
+      return {cases,errors:cases.filter(c=>c.status!==(cmd==='verify'?'verified':'predicted'))};
     }
     case 'improve': return improvements(root,input);
     case 'check': {
@@ -63,11 +74,11 @@ function run([cmd,dir,...args],input) {
       return {...out,mode:'managed',verdict:out.errors.length?'failed':out.coverage.unverified?'unverified':out.warnings.length||diagnostics.conflicts.length||problems.length?'review':'checked',diagnostics,otherGaps:problems.slice(0,20),
         warnings:[...out.warnings,...diagnostics.conflicts],qualityReview:diagnostics.counts.findings+diagnostics.counts.overlap,
         costs:out.cases.map(c=>({route:c.route,automaticChars:c.automaticChars,cost:c.cost})),
-        total:out.cases.length,cases:out.cases.filter(c=>c.status!=='predicted')};
+        total:out.cases.length,cases:out.cases.filter(c=>c.status!==(cmd==='verify'?'verified':'predicted'))};
     }
     case 'consent': return consent(root,...args);
     case 'observe': return observe(root,args[0],input);
-    default: throw Error('analyze, propose, refactor, preview, simulate, check, apply, restore, consent, observe, improve 중 선택하세요.');
+    default: throw Error('analyze, propose, refactor, preview, simulate, verify, verify-goal, check, apply, restore, consent, observe, improve 중 선택하세요.');
   }
 }
 if(require.main===module) {

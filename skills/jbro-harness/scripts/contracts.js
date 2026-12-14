@@ -1,6 +1,7 @@
 'use strict';
 
-const {read,hash}=require('./files');
+const {read}=require('./files');
+const {validatePolicy}=require('./evidence');
 const {key,assert}=require('./design');
 const contractFile='.jbro-harness/expectations.json';
 
@@ -12,6 +13,13 @@ function contracts(root,reader=read) {
   assert(Array.isArray(cases)&&cases.every(t=>t && typeof t.request==='string' && t.expect &&
     typeof t.expect.stop==='string' && ['include','exclude','sequence'].every(k=>Array.isArray(t.expect[k]))),
     '독립 검수 사례의 요청·필수·제외·순서·종료점 확인 필요');
+  for(const t of cases){
+    const e=t.expect;
+    assert(t.request.trim()&&e.stop.trim()&&e.sequence.length&&['include','exclude','sequence'].every(k=>
+      e[k].every(id=>typeof id==='string'&&id.trim())&&new Set(e[k]).size===e[k].length)&&
+      !e.include.some(id=>e.exclude.includes(id)),'독립 검수 ID 중복·충돌 또는 빈 기준');
+    validatePolicy(e);
+  }
   return cases;
 }
 function boundaries(request,stages,modules) {
@@ -22,13 +30,6 @@ function boundaries(request,stages,modules) {
   ];
   return stages.filter(({id})=>rules.some(([limit,action])=>limit.test(request) &&
     (action.test(id)||action.test(modules.get(id).title)))).map(s=>s.id);
-}
-function proofValid(root,proof) {
-  if(!proof || typeof proof.file!=='string' || !/^[a-f0-9]{64}$/.test(proof.hash))return false;
-  try {
-    const data=read(root,proof.file);
-    return data!==null && hash(data)===proof.hash;
-  } catch {return false;}
 }
 function readingCost(stages,auto) {
   const seen=new Set(auto.keys());
@@ -44,4 +45,4 @@ function readingCost(stages,auto) {
   });
   return {perStage,lines,chars,repeated,estimate:true};
 }
-module.exports={contractFile,contracts,boundaries,proofValid,readingCost};
+module.exports={contractFile,contracts,boundaries,readingCost};

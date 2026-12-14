@@ -3,10 +3,9 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {fixture,trials}=require('./project-fixture');
+const {fixture,trials,evidenceFor,saveProof}=require('./project-fixture');
 const base='../skills/jbro-harness/scripts/';
 const {run}=require(base+'project');
-const {hash}=require(base+'files');
 
 function sandbox(t){
   const state=fs.mkdtempSync(path.join(os.tmpdir(),'skill-audit-'));
@@ -101,20 +100,20 @@ test('조건부 단계, 명시적 선행 실행, 실패 복귀와 근거 파일 
   m('code').need.push('repair');assert.throws(()=>call('preview',d),/run/);
   m('code').need.pop();m('code').run=['repair'];
   m('candidate').unless='existing';m('review').recoverTo='baseline';
-  install(d);
   const q={request:'해당 화면의 코드 수정',revision:'v1',conditions:['existing']};
+  const sequence=['repair','baseline','review','code'];
+  d.expectations=[{request:q.request,conditions:q.conditions,expect:{sequence,stop:'화면 대조',
+    include:['review'],exclude:['candidate'],evidence:evidenceFor(sequence)}}];
+  install(d);
   const a=call('simulate',q);
   assert.deepEqual(a.stages.map(s=>s.id),['repair','baseline','review','code']);
   assert.equal(a.skipped[0].id,'candidate');
   assert.ok(call('simulate',{...q,conditions:[]}).stages.some(s=>s.id==='candidate'));
   const completed={};
-  for(const s of a.stages) {
-    const file=s.id+'.txt';write(file,s.id);
-    completed[s.id]={fingerprint:s.fingerprint,proof:{file,hash:hash(s.id)}};
-  }
+  for(const s of a.stages)completed[s.id]=saveProof(write,s,a.route,q.revision);
   assert.equal(call('simulate',{...q,completed}).next,null);
   assert.equal(call('simulate',{...q,completed,failed:'review'}).next,'baseline');
-  write('review.txt','수정');
+  write('review.json','수정');
   assert.equal(call('simulate',{...q,completed}).next,'review');
   assert.ok(call('simulate',{...q,expect:{maxStageLines:1}}).over);
 });
