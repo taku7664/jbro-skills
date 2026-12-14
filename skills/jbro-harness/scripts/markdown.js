@@ -7,7 +7,7 @@ const slug=title=>title.trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu,'').re
 
 // Keep offsets for section extraction and leave literal examples untouched.
 function scan(text,visit) {
-  let fence,offset=0;
+  let fence,offset=0,list=false;
   return text.split('\n').map((line,i)=>{
     const at=offset;
     offset+=line.length+1;
@@ -17,7 +17,9 @@ function scan(text,visit) {
       return line;
     }
     if(marker) {fence=marker[1];return line;}
-    if(/^(?:    |\t)/.test(line)) return line;
+    const item=/^\s*(?:[-+*]|\d+[.)])\s+/.test(line);
+    if(line.trim()&&!/^\s/.test(line))list=item;
+    if(/^(?:    |\t)/.test(line)&&!list) return line;
     return visit(line,at,i+1);
   }).join('\n');
 }
@@ -40,7 +42,7 @@ function rewrite(text,from,to,lookup) {
   const nextLinks=[];
   const result=scan(text,(line,at,lineNo)=>{
     // Inline links/images and Markdown link definitions. Preserve optional titles.
-    return line.replace(/(`+)(.*?)\1|(\]\(\s*|^ {0,3}\[[^\]]+\]:[ \t]*)(<[^>\n]+>|[^\s)]+)/g,
+    return line.replace(/(`+)(.*?)\1|(\]\(\s*|^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*)(<[^>\n]+>|[^\s)]+)/g,
       (whole,code,body,prefix,raw)=>{
         if(code) return whole;
         const value=raw.startsWith('<')?raw.slice(1,-1):raw;

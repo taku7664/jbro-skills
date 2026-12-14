@@ -13,5 +13,6 @@ description: /jbro:plan 또는 아이디어를 구체화하고 요구사항을 �
 
 - 계획을 시작할 때 [조사 범위와 호출 순서](references/handoff.md)를 확인합니다.
 - 근거를 토대로 [요구사항을 다듬고 대안과 질문을 고릅니다](references/plan.md).
+- 여러 조건이 있거나 검증 도구를 계획하면 [요구사항별 반례 도출](references/failure-modes.md)을 먼저 합니다.
 - 완료 기준을 정할 때 [성공·실패 사례와 검수 범위](references/acceptance.md)를 구분합니다.
 - 단계별 문서나 목표 지시문까지 요청받으면 [목표 스킬로 인계](references/handoff.md)합니다.

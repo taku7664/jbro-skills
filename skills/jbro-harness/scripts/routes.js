@@ -4,7 +4,7 @@ const path = require('node:path').posix;
 const {read,hash,size} = require('./files');
 const {graph,index,key,inspectText,entry,assert} = require('./design');
 const {contracts,boundaries,readingCost}=require('./contracts');
-const {stagePolicy,inputHashes,inspectProof}=require('./evidence');
+const {stagePolicy,inputHashes,inspectProof,assessCoverage}=require('./evidence');
 
 function load(root) {
   const config=JSON.parse(read(root,index));
@@ -83,6 +83,8 @@ function simulate(root,input,config=load(root),reader=read,proofRoot=root) {
     open(id,reason);
     const rule=stagePolicy(expectations,id);
     const inputs=inputHashes(root,rule,reader);
+    const coverage=assessCoverage(root,rule,input.revision);
+    if(coverage?.discovery?.digest)inputs.push(['@discovery',coverage.discovery.digest]);
     previous=hash(JSON.stringify([previous,id,rule,inputs,documents.map(d=>[d.file,config.revisions[d.file]])]));
     const evidence=Object.hasOwn(input.completed||{},id)?input.completed[id]:undefined;
     const proof=inspectProof(rule,{route:chosen.id,stage:id,revision:input.revision,fingerprint:previous},
@@ -90,11 +92,17 @@ function simulate(root,input,config=load(root),reader=read,proofRoot=root) {
     if(inputs.some(([,digest])=>digest===null))proof.issues.push('검증 대상 파일 누락 또는 확인 불가');
     if(evidence&&evidence.fingerprint!==previous)proof.issues.push('이전 단계·입력·검사 기준 변경');
     if(revoked.includes(id))proof.issues.push('완료 판정 철회');
+    if(coverage?.issues.length) {
+      proof.issues.push(...coverage.issues);
+      proof.covered=0;
+    }
     proof.valid=!proof.issues.length;
     if(!allowResume)proof.blockedBy=stages.find(s=>!s.resume)?.id;
     allowResume=allowResume&&proof.valid;
-    stages.push({id,documents,fingerprint:previous,resume:allowResume,proof,
+    stages.push({id,...(coverage?{coverage}:{}),documents,fingerprint:previous,resume:allowResume,proof,
       ...(rule?{risk:rule.risk,outside:rule.outside||[]}:{} )});
+    // Invalidate downstream results when the upstream evidence changes.
+    if(evidence?.proof?.hash)previous=hash(JSON.stringify([previous,evidence.proof.hash]));
   }
   const skipped=[],executed=new Set(),unmodeled=[];
   function execute(id,reason) {
@@ -182,6 +190,8 @@ function audit(root,tests=[],context={},config=load(root),reader=read) {
   const defaults=config.routes.flatMap(r=>r.requests.filter(q=>!covered.has(key(q))).map(request=>({request})));
   const cases=[...defaults,...independent,...tests].map(input=>{
     try {const result=simulate(root,{...context,...input},config,reader);
+      for(const stage of result.stages||[])
+        for(const reason of stage.coverage?.issues||[])issues.push({route:result.route,stage:stage.id,reason});
       if(result.review?.some(msg=>msg.includes('보호 규칙')))
         warnings.push({route:result.route,reason:'보호 규칙의 적용 여부 미검증'});
       const failure=result.status==='unresolved'?result.reason:

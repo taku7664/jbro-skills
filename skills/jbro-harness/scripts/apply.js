@@ -102,6 +102,7 @@ function restore(root,state,name,backupHash,confirmed) {
     assert((current===null?null:hash(current))===afterHash,'후속 변경 보존: '+file);
     return {file,before:current,after:before};
   });
+  require('./impact').guardRestore(root,change);
   const digest=hash(JSON.stringify([root,change]));
   if(!confirmed) return {files:change.map(c=>c.file),digest};
   assert(confirmed===digest,'복구 미리보기 불일치');

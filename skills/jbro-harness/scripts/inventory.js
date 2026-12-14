@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {read,safePart,size,hash} = require('./files');
 const {headings,references,imports}=require('./markdown');
+const {structure}=require('./structure');
+const media=/\.(?:png|jpg|jpeg|webp|gif|ico|mp[34]|wav|ogg|flac|woff2?|ttf|otf|eot|bin|exe|dll|lib|obj|wasm|pdb|so|zip|gz|tgz|7z|pdf|psd|blend|glb|fbx|moc3|db|sqlite|lock)$/i;
 
 function role(name) {
   if (/^(AGENTS(?:\.override)?|CLAUDE(?:\.local)?)\.md$/i.test(name)) return 'entry';
@@ -18,27 +20,45 @@ function role(name) {
 
 // Return locations and fingerprints, never the actual lines, script bodies or command arguments.
 function analyze(root) {
-  const facts=[], gaps=[], candidates=[], links=[];
+  const facts=[], gaps=[], candidates=[], links=[],sources=new Map();
+  const excluded={private:0,links:0,nested:0,dependencies:0,generated:0,media:0,unreadable:0,limited:0};
+  let bytes=0;
   const texts=new Map(),anchors=new Map(),anchorsPending=[];
   let visited=0;
   function visit(dir) {
     const entries = fs.readdirSync(path.join(root,dir),{withFileTypes:true});
     for (const entry of entries) {
       if (++visited > 60000) throw Error('탐색 범위 초과. 더 작은 작업 루트를 지정하세요.');
-      if (!safePart(entry.name) || entry.isSymbolicLink()) continue;
+      if(entry.isSymbolicLink()){excluded.links++;continue;}
+      if(!safePart(entry.name)||(entry.isDirectory()&&/^(?:\.godot|__pycache__|\.pytest_cache|\.next|\.turbo)$/.test(entry.name))||/^(?:\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.gnupg|\.git-credentials|\.codex-global-state.*|auth\.json|.*\.keystore|.*\.jks)$/i.test(entry.name)){
+        const reason=/^(?:node_modules|vendor|\.venv)$/i.test(entry.name)?'dependencies':
+          /^(?:dist|build|out|coverage|target|\.cache|library|temp|obj|bin|\.godot|__pycache__|\.pytest_cache|\.next|\.turbo)$/i.test(entry.name)?'generated':'private';
+        excluded[reason]++;continue;
+      }
       const name=path.posix.join(dir,entry.name);
       if (entry.isDirectory()) {
-        if (!fs.existsSync(path.join(root,name,'.git'))) visit(name);
+        if (!fs.existsSync(path.join(root,name,'.git'))) visit(name);else excluded.nested++;
         continue;
       }
-      if (!entry.isFile() || !/\.(md|[cm]?[jt]sx?|py|cs|cpp|h|rs|go|ya?ml|sln|csproj|java|kt|rb|php|ps1|sh|html|toml|json|jsonc|xml|vue|svelte)$|^(package\.json|Cargo.toml|pyproject.toml|CMakeLists.txt|Makefile|go.mod)$/i.test(entry.name)) continue;
-      const kind=role(entry.name);
+      if(!entry.isFile())continue;
+      let kind=role(entry.name);
+      if(media.test(name)){kind='media';excluded.media++;}
+      else if(kind==='code'&&/(?:^|\/)(?:tests?|specs?|qa|checks?)\//i.test(name))kind='check';
       const fact={path:name,kind};
       facts.push(fact);
-      if (['history','code'].includes(kind) || /^(?:CLAUDE\.local|MISTAKES(?:\.template)?)\.md$/i.test(entry.name)) continue;
+      if (['history','media'].includes(kind) || /^(?:CLAUDE\.local|MISTAKES(?:\.template)?)\.md$/i.test(entry.name)) continue;
+      if(['code','check'].includes(kind)&&bytes>160*1024*1024){fact.inspection='limit';excluded.limited++;continue;}
       let src;
-      try {src=read(root,name);} catch {gaps.push({path:name,reason:'읽기 제외'});continue;}
+      try {src=read(root,name);} catch {
+        excluded.unreadable++;fact.inspection='unreadable';
+        if(!['code','check'].includes(kind))gaps.push({path:name,reason:'읽기 제외'});
+        continue;
+      }
       if (src===null) {gaps.push({path:name,reason:'파일 변경'});continue;}
+      if(!/\.md$/i.test(name)){
+        bytes+=Buffer.byteLength(src);sources.set(name,src);
+        if(kind==='code'){fact.inspection='static';continue;}
+      }
       Object.assign(fact,size(src),{revision:hash(src)});
       const line = offset=>src.slice(0,offset).split('\n').length;
       if (entry.name==='package.json') {
@@ -81,6 +101,7 @@ function analyze(root) {
     if (names.has(other) && read(root,f.path).trim()!=='@AGENTS.md')
       conflicts.push({paths:[other,f.path],reason:'독립 본문 대조 필요'});
   }
-  return Object.defineProperty({root,facts,candidates,conflicts,gaps,links},'texts',{value:texts});
+  const topology=structure(facts,sources,excluded);
+  return Object.defineProperty({root,facts,candidates,conflicts,gaps,links,structure:topology},'texts',{value:texts});
 }
 module.exports={analyze};

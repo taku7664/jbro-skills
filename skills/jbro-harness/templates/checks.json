@@ -1,51 +1,35 @@
 {
   "version": 1,
-  "id": "modal",
-  "phases": [
-    {
-      "id": "roles",
-      "dependsOn": [],
-      "evidence": {
-        "risk": "validator",
-        "oracle": "승인한 역할표에서 모달 본체는 paper, 배경은 dim",
-        "inputs": [
-          "ui/modal.json",
-          "tools/check-role.js"
-        ],
-        "targets": [
-          "item-modal"
-        ],
-        "outside": [
-          {
-            "id": "gamepad",
-            "reason": "실물 패드 조작은 별도 제품 QA로 합의함"
-          }
-        ],
-        "checks": [
-          {
-            "id": "correct",
-            "kind": "normal",
-            "target": "item-modal",
-            "expected": "paper"
-          },
-          {
-            "id": "swap",
-            "kind": "mutation",
-            "target": "item-modal",
-            "control": "correct",
-            "fault": "모달 본체와 배경 역할 교환",
-            "expected": "wrong-role"
-          },
-          {
-            "id": "restore",
-            "kind": "recovery",
-            "target": "item-modal",
-            "control": "correct",
-            "mutation": "swap",
-            "expected": "paper"
-          }
+  "id": "export",
+  "phases": [{
+    "id": "records",
+    "dependsOn": [],
+    "evidence": {
+      "risk": "validator",
+      "oracle": "승인한 내보내기 규격 2절의 두 행 표본",
+      "inputs": ["spec.md", "check.js"],
+      "targets": ["report"],
+      "coverage": {
+        "discovery": {
+          "directory": "samples",
+          "suffixes": [".json"],
+          "entries": [{"key": "samples/report.json", "targets": ["report"]}]
+        },
+        "requirements": [
+          {"id":"rows","source":"spec.md 2절","claim":"전체 행 수 유지","targets":["report"],"level":"execution","modes":["drop","append"]},
+          {"id":"order","source":"spec.md 2절","claim":"기존 순서 유지","targets":["report"],"level":"execution","modes":["reverse"]}
         ]
-      }
+      },
+      "checks": [
+        {"id":"count","requirement":"rows","target":"report","kind":"normal","expected":2},
+        {"id":"short","requirement":"rows","target":"report","kind":"mutation","mode":"drop","control":"count","fault":"마지막 행 제거","expected":"too-few"},
+        {"id":"restore-short","requirement":"rows","target":"report","kind":"recovery","control":"count","mutation":"short","expected":2},
+        {"id":"long","requirement":"rows","target":"report","kind":"mutation","mode":"append","control":"count","fault":"행 추가","expected":"too-many"},
+        {"id":"restore-long","requirement":"rows","target":"report","kind":"recovery","control":"count","mutation":"long","expected":2},
+        {"id":"sequence","requirement":"order","target":"report","kind":"normal","expected":"ab"},
+        {"id":"swap","requirement":"order","target":"report","kind":"mutation","mode":"reverse","control":"sequence","fault":"두 행 교환","expected":"wrong-order"},
+        {"id":"restore-swap","requirement":"order","target":"report","kind":"recovery","control":"sequence","mutation":"swap","expected":"ab"}
+      ]
     }
-  ]
+  }]
 }

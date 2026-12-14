@@ -12,7 +12,7 @@
 | 판정이 가능한 회귀나 누락 | 테스트 |
 | 근거가 부족하거나 이미 적합한 원본이 있음 | 유지 또는 보류 |
 
-`propose`의 `review`는 후보입니다. 확인한 증거만 `activities`에 적으면 `actions`에 판단 이유가 나옵니다. `source`는 기존 문서, `evidence`는 비민감한 근거 요약입니다. 실제 사례가 확인되지 않았다면 조건을 생략합니다.
+`propose`의 `review`는 후보입니다. 확인한 증거만 `activities`에 적으면 `actions`에 판단 이유가 나옵니다. `source`는 확인한 기존 문서·코드·설정 경로, `evidence`는 비민감한 근거 요약입니다. 실제 사례가 확인되지 않았다면 조건을 생략합니다. `needsDocument`는 실행 근거만 있는 경우입니다. 스킬 전환 전 소유 문서를 확인하거나 작성합니다.
 
 - 반복과 독립 실행은 `repeated`, `independent`로 표시합니다. 입출력 경계는 `hasInput`, `hasStop`, 단계 구분은 `staged`입니다.
 - 공유 기준은 `sharedRule`, 결정적 계산은 `deterministic`, 재발과 검증 가능성은 `regression`, `testable`입니다.
