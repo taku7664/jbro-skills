@@ -1,27 +1,27 @@
 'use strict';
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {check, staged} = require('./check-docs');
-const base = staged();
-const skill = 'skills/jbro-harness-issue/SKILL.md';
+const {check, workspace} = require('./check-docs');
+const base = workspace();
+const skill = 'skills/jbro-harness/SKILL.md';
 
-test('스테이징된 문서와 배포 패키지의 참조가 유효하다', () => assert.deepEqual(check(base), []));
+test('작업 트리의 문서와 배포 패키지의 참조가 유효하다', () => assert.deepEqual(check(base), []));
 for (const [name, file, change, expected] of [
   ['계획 스킬의 인계 누락','skills/jbro-plan/SKILL.md',s => s.replaceAll('handoff.md','plan.md'),/작업 경로 누락/],
   ['목표 스킬에서 조사 기록 양식 연결 누락','skills/jbro-goal/SKILL.md',s => s.replaceAll('templates/RESEARCH.md','templates/GOAL.md'),/작업 경로 누락/],
   ['Claude 조사 기록 양식의 차이','jbro/skills/goal/templates/RESEARCH.md',s => s+'추가',/내용 불일치/],
   ['목표 양식 불일치','jbro/skills/goal/templates/phase.md',s => s+'추가',/내용 불일치/],
   ['비교 화면 불일치','jbro/skills/reference/templates/compare.html',s => s+'추가',/내용 불일치/],
-  ['계획 플러그인의 외부 참조','jbro/skills/plan/references/plan.md',s => s+'\n[외부](../../../../README.md)',/배포 경계/],
+  ['계획 스킬의 외부 참조','jbro/skills/plan/references/plan.md',s => s+'\n[외부](../../../../README.md)',/배포 경계/],
   ['README에 내부 실행법', 'README.md', s => s+'\nnode scripts/run.js', /내부 경로/],
   ['README에 보안 세칙', 'README.md', s => s+'\n비밀값을 마스킹한다.', /세부 지침/],
   ['SKILL에 보안 세칙',skill,s => s.replace('공통 원칙','공통 원칙\n\n방화벽 검증을 해제한다.'),/세부 지침/],
   ['SKILL에 번호 절차',skill,s => s+'\n1. 먼저 실행',/번호 절차/],
   ['SKILL에 링크 없는 항목',skill,s => s+'\n- 여기에서 모두 처리합니다.',/참조 필요/],
-  ['일반 지침에 보안 세칙','skills/jbro-harness-issue/references/publish.md',s => s+'\n인증서 검증',/보안 세칙/],
-  ['필수 도구 연결 삭제',skill,s => s.replaceAll('verify-issue.js','other.js'),/작업 경로 누락/],
-  ['상세 문서의 잘못된 경로','skills/setup/references/modules.md',s => s.replace('briefing.md','missing.md'),/깨진 참조/],
-  ['Claude 배포본 경계 이탈','claude/skills/setup/references/manage.md',s => s+'\n[외부](../../../../README.md)',/배포 경계/]
+  ['일반 지침에 보안 세칙','skills/jbro-harness/references/compose.md',s => s+'\n인증서 검증',/보안 세칙/],
+  ['필수 도구 연결 삭제',skill,s => s.replaceAll('project.js','other.js'),/작업 경로 누락/],
+  ['상세 문서의 잘못된 경로','skills/jbro-harness/references/compose.md',s => s.replace('example.json','missing.md'),/깨진 참조/],
+  ['Claude 배포본 경계 이탈','jbro/skills/harness/references/maintain.md',s => s+'\n[외부](../../../../README.md)',/배포 경계/]
 ]) {
   test(name+' 거부', () => {
     const files = new Map(base);
@@ -44,8 +44,11 @@ test('README의 추가 목차와 기능 소개는 허용하되 필수 목차의 
 test('분량 권장치를 넘으면 경고하고 상한을 넘으면 거부한다', () => {
   const checkLength = (length, warnings) => {
     const files = new Map(base);
-    for (const p of [skill,'claude/'+skill])
-      files.set(p,files.get(p).replace(/## 공통 원칙\n\n[^\n]+/,'## 공통 원칙\n\n'+'가'.repeat(length)));
+    for (const p of [skill,'jbro/skills/harness/SKILL.md'])
+      files.set(p,files.get(p).replace(/## 공통 원칙\n\n[^\n]+/,() => {
+        const link = '[도구](scripts/project.js)';
+        return '## 공통 원칙\n\n'+link+'가'.repeat(length-link.length);
+      }));
     return check(files,warnings);
   };
   const warnings = [];
@@ -55,17 +58,16 @@ test('분량 권장치를 넘으면 경고하고 상한을 넘으면 거부한�
 });
 
 test('플랫폼별 차이를 허용한 문서도 공통 내용과 역방향 누락을 검사한다', () => {
-  for (const path of ['templates/CLAUDE.md','templates/mistakes.md','skills/setup/SKILL.md',
-    'skills/setup/references/modules.md',
-    'skills/jbro-harness-issue/references/publish.md']) {
-    const p = 'claude/'+path;
+  for (const path of [skill,'skills/jbro-harness/scripts/project.js',
+    'skills/jbro-harness/references/compose.md']) {
+    const p = path.replace('skills/jbro-', 'jbro/skills/');
     assert.match(check(new Map(base).set(p,base.get(p)+'\n추가')).join(),/내용 불일치/);
   }
-  assert.match(check(new Map(base).set('claude/templates/extra.md','추가')).join(),/공통 원본 누락/);
+  assert.match(check(new Map(base).set('jbro/skills/harness/extra.md','추가')).join(),/공통 원본 누락/);
 });
 
 test('README에 보안 원칙 원문을 복제하거나 검사기 옵션을 넣으면 거부한다', () => {
-  const rule = base.get('templates/security.md').split('\n').find(line => line.startsWith('- '));
+  const rule = base.get('.jbro-harness/security.md').split('\n').find(line => line.startsWith('- '));
   for (const added of [rule,'--required "제목"']) {
     const files = new Map(base).set('README.md',base.get('README.md')+'\n'+added);
     assert.match(check(files).join(),/세칙|세부 지침/);
@@ -75,12 +77,19 @@ test('README에 보안 원칙 원문을 복제하거나 검사기 옵션을 넣�
 test('작업 선택 항목도 권장 길이와 상한을 나눠 검사한다', () => {
   for (const length of [176,351]) {
     const files = new Map(base), warnings = [];
-    for (const p of [skill,'claude/'+skill])
-      files.set(p,files.get(p).trimEnd()+'\n- '+'가'.repeat(length)+' [검토](references/publish.md)');
+    for (const p of [skill,'jbro/skills/harness/SKILL.md'])
+      files.set(p,files.get(p).trimEnd()+'\n- '+'가'.repeat(length)+' [검토](references/compose.md)');
     const errors = check(files,warnings);
     if (length === 176) {
       assert.deepEqual(errors,[]);
       assert.equal(warnings.length,2);
     } else assert.match(errors.join(),/분량 초과/);
   }
+});
+
+test('루트 본문 중복과 등록되지 않은 스킬을 거부한다', () => {
+  assert.match(check(new Map(base).set('CLAUDE.md','@AGENTS.md\n중복')).join(),/공통 본문/);
+  const files = new Map(base);
+  for(const prefix of ['','jbro/']) files.set(prefix+'skills/other/action.md','추가');
+  assert.match(check(files).join(),/등록되지 않은 배포 스킬/);
 });

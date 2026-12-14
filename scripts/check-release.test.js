@@ -2,7 +2,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {check} = require('./check-release');
-const all = v => Array(5).fill(v);
+const all = v => Array(3).fill(v);
 
 test('배포 변경에만 배포 버전의 상승을 요구한다', () => {
   check(all('0.2.9'), all('0.2.9'), false);
@@ -30,23 +30,28 @@ test('실제 Git 인덱스에서 배포 파일과 배포 버전의 부분 스테
     fs.writeFileSync(path.join(cwd,file),value);
   };
   function release(version) {
-    const plugin = {name:'jbro-harness',version};
-    save('plugin.json',JSON.stringify(plugin));
-    save('claude/.claude-plugin/plugin.json',JSON.stringify(plugin));
-    const planning = {name:'jbro',version};
-    save('jbro/.claude-plugin/plugin.json',JSON.stringify(planning));
-    save('.claude-plugin/marketplace.json',JSON.stringify({plugins:[plugin,{...planning,source:'./jbro'}]}));
+    save('plugin.json',JSON.stringify({name:'jbro-skills',version}));
+    const plugin = {name:'jbro',version};
+    save('jbro/.claude-plugin/plugin.json',JSON.stringify(plugin));
+    save('.claude-plugin/marketplace.json',JSON.stringify({name:'jbro-skills',plugins:[{...plugin,source:'./jbro'}]}));
   }
   git('init','-q','-b','main');
   release('0.2.0');
   git('add','.');
   assert.equal(run().status,0);
+  const market='.claude-plugin/marketplace.json';
+  const manifest=JSON.parse(fs.readFileSync(path.join(cwd,market),'utf8'));
+  save(market,JSON.stringify({...manifest,plugins:[...manifest.plugins,...manifest.plugins]}));
+  git('add',market);
+  assert.match(run().stderr,/마켓플레이스/);
+  release('0.2.0');
+  git('add','.');
   git('commit','-qm','base');
   const base = git('rev-parse','HEAD').trim();
   save('README.md','docs');
   git('add','README.md');
   assert.equal(run().status,0);
-  save('skills/setup/SKILL.md','new');
+  save('skills/jbro-harness/SKILL.md','new');
   git('add','skills');
   release('0.3.0');
   assert.match(run().stderr,/높은 버전/);

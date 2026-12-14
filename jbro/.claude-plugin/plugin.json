@@ -1,9 +1,9 @@
 {
   "name": "jbro",
-  "version": "0.6.0",
-  "description": "계획 수립, 목표 문서 작성과 자료 비교를 위한 Claude Code 플러그인",
+  "version": "0.7.0",
+  "description": "프로젝트 하네스 구축, 계획 수립, 목표 문서 작성, 자료 조사를 위한 독립 스킬 네 개",
   "author": {
     "name": "PPAK_JU"
   },
-  "repository": "https://github.com/taku7664/jbro-harness"
+  "repository": "https://github.com/taku7664/jbro-skills"
 }

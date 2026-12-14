@@ -1,0 +1,36 @@
+{
+  "activities": [
+    {
+      "source": "docs/rig.md",
+      "evidence": "두 작업에서 리깅 검수만 따로 요청했고 후보와 판정 기준이 명확함",
+      "signals": {
+        "independent": true,
+        "repeated": true,
+        "hasInput": true,
+        "hasStop": true
+      }
+    }
+  ],
+  "operations": [
+    {
+      "kind": "split",
+      "from": "docs/rig.md",
+      "parts": [
+        {
+          "heading": "독립 검수",
+          "to": "features/rig/docs/inspect.md"
+        }
+      ]
+    },
+    {
+      "kind": "skill",
+      "name": "rig-inspect",
+      "description": "리깅 후보의 독립 검수만 요청할 때 사용합니다.",
+      "source": "features/rig/docs/inspect.md",
+      "clients": [
+        "codex",
+        "claude"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "modules": [
+    {
+      "id": "security",
+      "title": "민감정보 보호",
+      "kind": "rule",
+      "purpose": "요약에 민감정보가 노출되는 것을 막는다.",
+      "scope": "변경 내용 확인과 요약",
+      "exclude": "게시 절차",
+      "body": "민감한 값은 읽거나 옮기지 않는다.",
+      "check": "노출 우려가 있으면 요약을 멈춘다."
+    },
+    {
+      "id": "message",
+      "title": "커밋 메시지 작성",
+      "kind": "action",
+      "purpose": "기존 변경을 설명한다.",
+      "scope": "메시지 후보 작성",
+      "exclude": "스테이징, 커밋과 게시",
+      "body": "대상 변경과 제목 규격을 확인한다. 근거가 없으면 제안으로 표시한다.",
+      "check": "요청한 변경과 후보가 일치하는지 확인한다.",
+      "need": [
+        "security"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "draft",
+      "requests": [
+        "커밋 메시지만 써 줘"
+      ],
+      "actions": [
+        "message"
+      ],
+      "stop": "메시지 후보"
+    }
+  ]
+}

@@ -1,27 +1,32 @@
 'use strict';
 
 const {execFileSync, spawnSync} = require('node:child_process');
-const manifests = ['plugin.json', 'claude/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json'];
+const manifests = ['plugin.json', 'jbro/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json'];
 const git = (...args) => execFileSync('git', args, {encoding: 'utf8', stdio: ['ignore','pipe','pipe']}).trim();
 
 function versions(ref) {
   const read = file => JSON.parse(git('show', ref + ':' + file));
-  const [codex, claude, market] = manifests.map(read);
+  const codex = read('plugin.json');
+  const market = read('.claude-plugin/marketplace.json');
   const version = (plugin, name) => {
     if (plugin?.name !== name || typeof plugin.version !== 'string' ||
         !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(plugin.version))
       throw Error(name + ' 버전은 숫자 세 자리 형식이어야 합니다.');
     return plugin.version;
   };
-  const harness = market.plugins.find(p => p.name === 'jbro-harness');
-  const result = [codex, claude, harness].map(p => version(p,'jbro-harness'));
-  const planning = market.plugins.find(p => p.name === 'jbro');
-  // 이전 배포에는 계획 플러그인이 없다.
-  if (!ref || planning) {
-    if (planning?.source !== './jbro') throw Error('jbro 마켓플레이스 경로를 확인하세요.');
-    result.push(version(planning,'jbro'), version(read('jbro/.claude-plugin/plugin.json'),'jbro'));
+  // Only the comparison base may use the old two-plugin distribution.
+  if (ref && codex.name === 'jbro-harness') {
+    const result = [version(codex,codex.name), ...market.plugins.map(p=>version(p,p.name))];
+    for (const p of market.plugins) {
+      const file = p.name === 'jbro' ? manifests[1] : 'claude/.claude-plugin/plugin.json';
+      result.push(version(read(file),p.name));
+    }
+    return result;
   }
-  return result;
+  const [plugin] = market.plugins;
+  if (market.name !== 'jbro-skills' || market.plugins.length !== 1 || plugin?.source !== './jbro')
+    throw Error('jbro-skills 마켓플레이스에 jbro 플러그인 하나를 등록하세요.');
+  return [version(codex,'jbro-skills'),version(read(manifests[1]),'jbro'),version(plugin,'jbro')];
 }
 
 function check(current, previous, changed) {
@@ -46,7 +51,7 @@ function run(args) {
       return check(current, [], false);
   }
   base = git('rev-parse','--verify',base + '^{commit}');
-  const diff = spawnSync('git', ['diff','--cached','--quiet','--no-ext-diff',base,'--','skills','templates','claude','jbro',...manifests]);
+  const diff = spawnSync('git', ['diff','--cached','--quiet','--no-ext-diff',base,'--','skills','claude','jbro',...manifests]);
   if (![0,1].includes(diff.status)) throw Error('배포 변경을 비교할 수 없습니다.');
   const files = git('ls-tree','--name-only','-r',base,'--',...manifests).split('\n');
   check(current, files.length === 1 && !files[0] ? [] : versions(base), diff.status === 1);

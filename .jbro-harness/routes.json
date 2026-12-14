@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "required": [
+    "boundary"
+  ],
+  "modules": [
+    {
+      "id": "boundary",
+      "kind": "rule",
+      "title": "작업 범위",
+      "need": []
+    },
+    {
+      "id": "security",
+      "kind": "rule",
+      "title": "보안",
+      "need": []
+    },
+    {
+      "id": "briefing",
+      "kind": "rule",
+      "title": "결과 보고 기준",
+      "need": []
+    },
+    {
+      "id": "change",
+      "kind": "action",
+      "title": "스킬·코드 수정",
+      "need": [
+        "security"
+      ]
+    },
+    {
+      "id": "commit",
+      "kind": "action",
+      "title": "커밋",
+      "need": [
+        "security"
+      ]
+    },
+    {
+      "id": "pr-form",
+      "kind": "reference",
+      "title": "PR 양식",
+      "source": ".github/pull_request_template.md"
+    },
+    {
+      "id": "draft",
+      "kind": "action",
+      "title": "PR 초안",
+      "need": [
+        "pr-form"
+      ]
+    },
+    {
+      "id": "publish",
+      "kind": "action",
+      "title": "PR 게시",
+      "need": [
+        "security"
+      ]
+    },
+    {
+      "id": "issue",
+      "kind": "action",
+      "title": "이슈 게시",
+      "need": [
+        "security"
+      ]
+    },
+    {
+      "id": "report",
+      "kind": "action",
+      "title": "결과 전달",
+      "need": [
+        "briefing"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "change",
+      "requests": [
+        "스킬 수정",
+        "코드 수정"
+      ],
+      "stop": "변경과 검증 결과",
+      "actions": [
+        "change"
+      ]
+    },
+    {
+      "id": "commit",
+      "requests": [
+        "스테이징한 것만 커밋"
+      ],
+      "stop": "커밋 확인",
+      "actions": [
+        "commit"
+      ]
+    },
+    {
+      "id": "draft",
+      "requests": [
+        "PR 초안만 작성"
+      ],
+      "stop": "초안에서 종료",
+      "actions": [
+        "draft"
+      ]
+    },
+    {
+      "id": "publish",
+      "requests": [
+        "PR 올려 줘"
+      ],
+      "stop": "PR 링크 확인",
+      "actions": [
+        "draft",
+        "publish"
+      ]
+    },
+    {
+      "id": "issue",
+      "requests": [
+        "이슈 등록"
+      ],
+      "stop": "게시 결과 확인",
+      "actions": [
+        "issue"
+      ]
+    },
+    {
+      "id": "report",
+      "requests": [
+        "결과만 짧게 알려 줘"
+      ],
+      "stop": "확인 범위 요약",
+      "actions": [
+        "report"
+      ]
+    }
+  ],
+  "entry": "4a9465fc72af5ca25d3948925bb8c47c60361c2d3c0b5686f895c30fcc4eaa4e",
+  "revisions": {
+    ".jbro-harness/boundary.md": "0513f86d3c72d38460768842edce2c4d93933ce600d0169faaee56178a666150",
+    ".jbro-harness/security.md": "bdd6fc3bdebe26490334b4909057cda46c463381af3727fd54909c65dff3408a",
+    ".jbro-harness/briefing.md": "15b4161ab447dd72da6c31c3505b0b72c950a15d433e84c0ea8d628b140c606e",
+    ".jbro-harness/change.md": "3ac7b230d59a2415dcb4acfef97e0043a53accb78369b3119e54a8a9eae595a1",
+    ".jbro-harness/commit.md": "3f1ca68b90453844feae65d46f01a092d46c192d88c720f530c583e4f7ff2332",
+    ".github/pull_request_template.md": "0f6a218b14c8ea47571b329ceb07741bc9978997d9bb76ec78dea55c6b9f9d63",
+    ".jbro-harness/draft.md": "9f76bdacaaa73eaca926290657a4fb7ad4a57f0cc93c634896adc2f5aaea5ef9",
+    ".jbro-harness/publish.md": "5dc93098888fb0a926ab4f55d8c8b78454ec63fbc6cad912dd945fcf08e91d90",
+    ".jbro-harness/issue.md": "1a677742fe695a6b395f73a39113145f76e070f376dfd0e98764cd3ae432ec0f",
+    ".jbro-harness/report.md": "81b742f2e2341726015b63ca9987b2a7ed3563e5d1ec3db9bbdbac42b73cbc31"
+  }
+}

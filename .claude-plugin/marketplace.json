@@ -1,23 +1,17 @@
 {
-  "name": "jbro-harness",
+  "name": "jbro-skills",
   "owner": {
     "name": "PPAK_JU"
   },
   "metadata": {
-    "description": "jbro-harness의 Claude Code 플러그인 배포처"
+    "description": "jbro-skills의 Claude Code 플러그인 배포처"
   },
   "plugins": [
     {
-      "name": "jbro-harness",
-      "source": "./claude",
-      "description": "이슈 점검과 선택형 전역 설정을 제공하는 Claude Code 플러그인",
-      "version": "0.6.0"
-    },
-    {
       "name": "jbro",
       "source": "./jbro",
-      "description": "계획 수립, 목표 문서 작성과 자료 비교를 위한 Claude Code 플러그인",
-      "version": "0.6.0"
+      "description": "프로젝트 하네스 구축, 계획 수립, 목표 문서 작성, 자료 조사를 위한 독립 스킬 네 개",
+      "version": "0.7.0"
     }
   ]
 }
