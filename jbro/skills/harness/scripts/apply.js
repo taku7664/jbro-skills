@@ -83,7 +83,7 @@ function transact(root,change,backupDir,beforeWrite=()=>{},mode='design') {
 function apply(root,draft,digest,state,hook) {
   const plan=preview(root,draft);
   assert(plan.digest===digest,'미리보기와 달라졌습니다.');
-  assert(!plan.errors.length,'끊어진 문서를 먼저 확인하세요.');
+  assert(!plan.errors.length,'문서·작업 경로 확인 필요 · '+(plan.errors[0]?.reason||''));
   return transact(root,plan.change,state,hook);
 }
 
@@ -96,7 +96,7 @@ function restore(root,state,name,backupHash,confirmed) {
   assert(original===root && Array.isArray(list),'백업 대상 불일치');
   const change=list.reverse().map(({file,before,afterHash})=>{
     const doc=mode==='refactor' && /\.md$/i.test(file) && !/(^|\/)(MISTAKES|CLAUDE\.local)\.md$/i.test(file);
-    assert(doc || ['AGENTS.md','CLAUDE.md',index].includes(file) ||
+    assert(doc || ['AGENTS.md','CLAUDE.md',index,'.jbro-harness/expectations.json'].includes(file) ||
       /(^|\/)\.jbro-harness\/(?:[\p{L}\p{N}_-]+\/)*[a-z][a-z0-9-]*\.md$/u.test(file),'복구 범위 밖');
     const current=read(root,file);
     assert((current===null?null:hash(current))===afterHash,'후속 변경 보존: '+file);

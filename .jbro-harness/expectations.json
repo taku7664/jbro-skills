@@ -1,0 +1,127 @@
+[
+  {
+    "request": "스킬 수정",
+    "expect": {
+      "include": [
+        "boundary",
+        "security",
+        "change"
+      ],
+      "exclude": [
+        "commit",
+        "publish"
+      ],
+      "sequence": [
+        "change"
+      ],
+      "stop": "변경과 검증 결과"
+    }
+  },
+  {
+    "request": "코드 수정",
+    "expect": {
+      "include": [
+        "boundary",
+        "security",
+        "change"
+      ],
+      "exclude": [
+        "commit",
+        "publish"
+      ],
+      "sequence": [
+        "change"
+      ],
+      "stop": "변경과 검증 결과"
+    }
+  },
+  {
+    "request": "스테이징한 것만 커밋",
+    "expect": {
+      "include": [
+        "boundary",
+        "commit",
+        "security"
+      ],
+      "exclude": [
+        "publish"
+      ],
+      "sequence": [
+        "commit"
+      ],
+      "stop": "커밋 확인"
+    }
+  },
+  {
+    "request": "PR 초안만 작성",
+    "expect": {
+      "include": [
+        "boundary",
+        "pr-form",
+        "draft"
+      ],
+      "exclude": [
+        "publish"
+      ],
+      "sequence": [
+        "draft"
+      ],
+      "stop": "초안에서 종료"
+    }
+  },
+  {
+    "request": "PR 올려 줘",
+    "expect": {
+      "include": [
+        "boundary",
+        "security",
+        "pr-form",
+        "draft",
+        "publish"
+      ],
+      "exclude": [
+        "commit"
+      ],
+      "sequence": [
+        "draft",
+        "publish"
+      ],
+      "stop": "PR 링크 확인"
+    }
+  },
+  {
+    "request": "이슈 등록",
+    "expect": {
+      "include": [
+        "boundary",
+        "security",
+        "issue"
+      ],
+      "exclude": [
+        "publish"
+      ],
+      "sequence": [
+        "issue"
+      ],
+      "stop": "게시 결과 확인"
+    }
+  },
+  {
+    "request": "결과만 짧게 알려 줘",
+    "expect": {
+      "include": [
+        "boundary",
+        "briefing",
+        "report"
+      ],
+      "exclude": [
+        "commit",
+        "publish"
+      ],
+      "sequence": [
+        "report"
+      ],
+      "stop": "확인 범위 요약"
+    }
+  }
+]

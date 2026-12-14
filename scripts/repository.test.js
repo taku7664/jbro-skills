@@ -33,7 +33,8 @@ test('두 환경에서 저장소별 작업에 필요한 원본만 선택한다',
     const check = run(['check',root],context);
     assert.deepEqual(check.errors,[]);
     assert.deepEqual(check.warnings,[]);
-    assert.equal(check.total,cases.length);
+    assert.equal(check.total,7);
+    assert.equal(check.coverage.unverified,0);
     for (const [request,route,required] of cases) {
       const result = run(['simulate',root],{...context,request});
       assert.equal(result.status,'predicted');

@@ -72,4 +72,14 @@ function references(text,file) {
   });
   return refs;
 }
-module.exports={headings,rewrite,slug,references};
+function imports(text,file) {
+  const out=[];
+  if(!/(^|\/)CLAUDE\.md$/i.test(file))return out;
+  scan(text,(line,at,n)=>{
+    for(const m of line.replace(/\x60[^\x60]*\x60/g,'').matchAll(/(?:^|\s)@([^\s<>\x60]+\.md)(?=\s|$)/gi))
+      out.push({target:path.join(path.dirname(file),m[1]),line:n,imported:true});
+    return line;
+  });
+  return out;
+}
+module.exports={headings,rewrite,slug,references,imports};

@@ -1,0 +1,47 @@
+'use strict';
+
+const {read,hash}=require('./files');
+const {key,assert}=require('./design');
+const contractFile='.jbro-harness/expectations.json';
+
+// Contracts are authored independently of the route being checked.
+function contracts(root,reader=read) {
+  const raw=reader(root,contractFile);
+  if(raw===null)return [];
+  const cases=JSON.parse(raw);
+  assert(Array.isArray(cases)&&cases.every(t=>t && typeof t.request==='string' && t.expect &&
+    typeof t.expect.stop==='string' && ['include','exclude','sequence'].every(k=>Array.isArray(t.expect[k]))),
+    '독립 검수 사례의 요청·필수·제외·순서·종료점 확인 필요');
+  return cases;
+}
+function boundaries(request,stages,modules) {
+  const rules=[
+    [/메시지\s*만|commit message only/i,/^(?:commit|push|publish)$|커밋 실행|커밋 수행|푸시 실행/i],
+    [/초안\s*만|draft only/i,/^(?:publish|post|push)$|게시 실행|PR 게시/i],
+    [/(?:검사|검수)\s*만|inspect only/i,/^(?:create|repair|apply|save|candidate)$|후보 제작|원본 반영/i]
+  ];
+  return stages.filter(({id})=>rules.some(([limit,action])=>limit.test(request) &&
+    (action.test(id)||action.test(modules.get(id).title)))).map(s=>s.id);
+}
+function proofValid(root,proof) {
+  if(!proof || typeof proof.file!=='string' || !/^[a-f0-9]{64}$/.test(proof.hash))return false;
+  try {
+    const data=read(root,proof.file);
+    return data!==null && hash(data)===proof.hash;
+  } catch {return false;}
+}
+function readingCost(stages,auto) {
+  const seen=new Set(auto.keys());
+  let lines=0,chars=0,repeated=0;
+  const perStage=stages.map(stage=>{
+    let added=0,addedChars=0,again=0;
+    for(const doc of stage.documents) {
+      if(seen.has(doc.file))again+=doc.lines;
+      else {added+=doc.lines;addedChars+=doc.chars;seen.add(doc.file);}
+    }
+    lines+=added;chars+=addedChars;repeated+=again;
+    return {id:stage.id,addedLines:added,addedChars,reusedLines:again,files:stage.documents.length};
+  });
+  return {perStage,lines,chars,repeated,estimate:true};
+}
+module.exports={contractFile,contracts,boundaries,proofValid,readingCost};

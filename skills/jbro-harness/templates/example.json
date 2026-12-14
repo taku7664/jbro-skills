@@ -35,5 +35,24 @@
       ],
       "stop": "메시지 후보"
     }
+  ],
+  "expectations": [
+    {
+      "request": "커밋 메시지만 써 줘",
+      "expect": {
+        "include": [
+          "message",
+          "security"
+        ],
+        "exclude": [
+          "commit",
+          "publish"
+        ],
+        "sequence": [
+          "message"
+        ],
+        "stop": "메시지 후보"
+      }
+    }
   ]
 }

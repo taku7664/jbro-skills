@@ -6,11 +6,14 @@ const {analyze}=require('./inventory');
 const {preview,start,end}=require('./design');
 const {simulate,audit}=require('./routes');
 const {apply,restore}=require('./apply');
-const {consent,observe}=require('./observations');
+const {consent,observe,improvements}=require('./observations');
+const {index}=require('./design');
+const {read}=require('./files');
+const {quality}=require('./quality');
 const {propose,refactor}=require('./refactor');
 
-function context({environment,cwd,conditions,revision}) {
-  return {environment,cwd,conditions,revision};
+function context({environment,cwd,conditions,revision,failed,completed}) {
+  return {environment,cwd,conditions,revision,failed,completed};
 }
 
 function run([cmd,dir,...args],input) {
@@ -44,23 +47,33 @@ function run([cmd,dir,...args],input) {
         const out=simulate(root,{...context(input),...(typeof item==='string'?{request:item}:item)});
         if(out.status!=='predicted')return out;
         return {route:out.route,stages:out.stages.map(s=>s.id),stop:out.stop,
-          chars:out.automaticChars+out.additionalChars,status:out.status};
+          chars:out.automaticChars+out.additionalChars,status:out.status,verified:out.verified,review:out.review,cost:out.cost};
       });
       return {cases,errors:cases.filter(c=>c.status!=='predicted')};
     }
+    case 'improve': return improvements(root,input);
     case 'check': {
+      const data=analyze(root);
+      const cfg=JSON.parse(read(root,index));
+      const diagnostics=quality(data,cfg,input);
+      const problems=data.gaps.filter(g=>g.from&&!/진입/.test(g.reason));
+      if(!cfg)return {mode:'existing',verdict:problems.length?'failed':'unverified',diagnostics,total:0,cases:[],coverage:{independent:0,unverified:true},
+        errors:problems,warnings:[...data.gaps.filter(g=>!g.from),...diagnostics.conflicts],routes:'미등록 · 문서만 검사'};
       const out=audit(root,input?.tests,context(input??{}));
-      return {...out,total:out.cases.length,cases:out.cases.filter(c=>c.status!=='predicted')};
+      return {...out,mode:'managed',verdict:out.errors.length?'failed':out.coverage.unverified?'unverified':out.warnings.length||diagnostics.conflicts.length||problems.length?'review':'checked',diagnostics,otherGaps:problems.slice(0,20),
+        warnings:[...out.warnings,...diagnostics.conflicts],qualityReview:diagnostics.counts.findings+diagnostics.counts.overlap,
+        costs:out.cases.map(c=>({route:c.route,automaticChars:c.automaticChars,cost:c.cost})),
+        total:out.cases.length,cases:out.cases.filter(c=>c.status!=='predicted')};
     }
     case 'consent': return consent(root,...args);
     case 'observe': return observe(root,args[0],input);
-    default: throw Error('analyze, propose, refactor, preview, simulate, check, apply, restore, consent, observe 중 선택하세요.');
+    default: throw Error('analyze, propose, refactor, preview, simulate, check, apply, restore, consent, observe, improve 중 선택하세요.');
   }
 }
 if(require.main===module) {
   try {
     const args=process.argv.slice(2);
-    const skip=['analyze','consent','restore'].includes(args[0]) || (args[0]==='propose'&&process.stdin.isTTY);
+    const skip=['analyze','consent','restore'].includes(args[0]) || (['propose','check','improve'].includes(args[0])&&process.stdin.isTTY);
     const text=skip?'':fs.readFileSync(0,'utf8').trim();
     const result=run(args,text?JSON.parse(text):{});
     console.log(JSON.stringify(result,null,2));

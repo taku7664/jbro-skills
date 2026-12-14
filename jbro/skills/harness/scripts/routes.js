@@ -2,7 +2,8 @@
 
 const path = require('node:path').posix;
 const {read,hash,size} = require('./files');
-const {graph,index,key,inspectText,start,end,assert} = require('./design');
+const {graph,index,key,inspectText,entry,assert} = require('./design');
+const {contracts,boundaries,proofValid,readingCost}=require('./contracts');
 
 function load(root) {
   const config=JSON.parse(read(root,index));
@@ -10,7 +11,7 @@ function load(root) {
   return config;
 }
 
-function entries(root,env,cwd) {
+function entries(root,env,cwd,reader=read) {
   assert(['codex','claude'].includes(env),'codex 또는 claude를 선택하세요.');
   const dirs=[''];
   if(cwd) for(const part of cwd.split('/')) {
@@ -20,7 +21,7 @@ function entries(root,env,cwd) {
   const files=new Map();
   const add=(dir,file)=>{
     const name=path.join(dir,file);
-    const text=read(root,name);
+    const text=reader(root,name);
     if(!text?.trim()) return false;
     files.set(name,text);
     return true;
@@ -37,17 +38,18 @@ function entries(root,env,cwd) {
   return files;
 }
 
-function simulate(root,input,config=load(root)) {
+function simulate(root,input,config=load(root),reader=read) {
   const {modules,routes,required}=graph(config);
   const route=routes.find(r=>r.requests.some(q=>key(q)===key(input.request||'')));
   const chosen=input.route ? routes.find(r=>r.id===input.route):route;
   if(!chosen || (route && chosen!==route) || (!route && !input.reason?.trim()))
     return {status:'unresolved',reason:'의도와 제한을 대조한 후 행동과 선택 근거를 지정하세요.',choices:routes.map(r=>r.id)};
   const flags=input.conditions||[];
-  const auto=entries(root,input.environment||'codex',input.cwd);
+  assert(Array.isArray(flags)&&flags.every(f=>typeof f==='string'),'조건 목록 확인 필요');
+  const auto=entries(root,input.environment||'codex',input.cwd,reader);
   const available=new Map(auto), excluded=[], stages=[], seen=new Set();
   const agent=auto.get('AGENTS.md')||'';
-  assert(agent.includes(start) && agent.includes(end) && hash(agent.slice(agent.indexOf(start),agent.indexOf(end)+end.length))===config.entry,'진입점 재정의 또는 관리 구간 불일치');
+  assert(agent && entry(agent,{modules,routes,required},config.entry).text===agent,'진입점과 경로표 불일치');
   const base=[...auto.values()].map(hash);
   let previous=hash(JSON.stringify([chosen,base,input.revision,flags]));
   let allowResume=!!input.revision;
@@ -62,7 +64,7 @@ function simulate(root,input,config=load(root)) {
         if(flags.includes(flag)) for(const ref of refs) open(ref,'조건 · '+flag);
         else excluded.push({ids:refs,reason:'조건 불충족 · '+flag});
       }
-      const text=available.get(m.file)??read(root,m.file);
+      const text=available.get(m.file)??reader(root,m.file);
       assert(text!==null && hash(text)===config.revisions[m.file],'근거가 변경됐거나 누락됨: '+m.file);
       available.set(m.file,text);
       documents.push({id:name,file:m.file,because,reused:seen.has(name),...size(text)});
@@ -72,21 +74,57 @@ function simulate(root,input,config=load(root)) {
     open(id,reason);
     previous=hash(JSON.stringify([previous,documents.map(d=>[d.file,config.revisions[d.file]])]));
     const evidence=input.completed?.[id];
-    allowResume=allowResume && evidence?.fingerprint===previous && !!evidence?.proof?.trim();
+    allowResume=allowResume && evidence?.fingerprint===previous && proofValid(root,evidence?.proof);
     stages.push({id,documents,fingerprint:previous,resume:!!allowResume});
   }
-  for(const id of chosen.actions) {
-    stage(id,'요청 · '+chosen.id);
-    for(const step of modules.get(id).steps) stage(step,'단계 · '+id);
+  const skipped=[],executed=new Set(),unmodeled=[];
+  function execute(id,reason) {
+    if(executed.has(id))return;
+    executed.add(id);
+    const m=modules.get(id);
+    for(const dep of m.run)execute(dep,'선행 실행 · '+id);
+    stage(id,reason);
+    if(m.steps.length && /건너[뛰뛴]|생략|skip\b/i.test(available.get(m.file)) &&
+      !m.steps.some(step=>modules.get(step).when||modules.get(step).unless))unmodeled.push(id);
+    for(const step of m.steps) {
+      const {when,unless}=modules.get(step);
+      if(when&&!flags.includes(when)||unless&&flags.includes(unless))
+        skipped.push({id:step,when,unless});
+      else stage(step,'단계 · '+id);
+    }
+  }
+  for(const id of chosen.actions) execute(id,'요청 · '+chosen.id);
+  if(unmodeled.length)return {status:'unresolved',route:chosen.id,unmodeled,
+    reason:'본문의 분기를 when 또는 unless 조건으로 먼저 명시하세요.'};
+  const violations=boundaries(input.request||'',stages,modules);
+  const cost=readingCost(stages,auto);
+  if(input.failed) {
+    const at=stages.findIndex(s=>s.id===input.failed);
+    assert(at>=0,'실패 단계 확인 필요');
+    const target=modules.get(input.failed).recoverTo||input.failed;
+    const back=stages.findIndex(s=>s.id===target);
+    assert(back>=0 && back<=at,'생략된 복귀 단계 확인 필요');
+    for(const stage of stages.slice(back))stage.resume=false;
   }
   const measure=map=>[...map.values()].reduce((sum,text)=>sum+size(text).chars,0);
-  const missing=(input.expect?.include||[]).filter(id=>!seen.has(id));
-  const extra=(input.expect?.exclude||[]).filter(id=>seen.has(id));
-  const limit=input.expect?.maxFiles;
-  const over=limit!==undefined && seen.size>limit;
-  const wrongStop=input.expect?.stop!==undefined && chosen.stop!==input.expect.stop;
-  const unexpected=(input.expect?.sequence && JSON.stringify(stages.map(s=>s.id))!==JSON.stringify(input.expect.sequence))||false;
-  return {status:missing.length||extra.length||over||wrongStop||unexpected?'failed':'predicted',
+  const expectations=contracts(root,reader).filter(t=>key(t.request)===key(input.request||'') &&
+    (!t.environment||t.environment===(input.environment||'codex')) && (!t.cwd||t.cwd===input.cwd) &&
+    JSON.stringify(t.conditions||[])===JSON.stringify(flags)).map(t=>t.expect);
+  const verified=expectations.length>0;
+  const review=[];
+  if(!verified)review.push('해당 요청·조건에 독립 검수 기준이 없음');
+  if(stages.some(s=>/^(commit|publish|deploy)$/.test(s.id)) &&
+    [...modules.values()].some(m=>m.kind==='rule'&&/security|보안|민감정보/.test(m.id+' '+m.title)) &&
+    ![...seen].some(id=>/security|보안|민감정보/.test(id+' '+modules.get(id).title)))
+    review.push('민감한 작업에 보호 규칙이 연결되지 않음 · 현재 프로젝트 원본 대조 필요');
+  if(input.expect)expectations.push(input.expect);
+  const missing=expectations.flatMap(t=>t.include||[]).filter(id=>!seen.has(id));
+  const extra=expectations.flatMap(t=>t.exclude||[]).filter(id=>seen.has(id));
+  const over=expectations.some(t=>seen.size>t.maxFiles||cost.lines>t.maxLines||
+    cost.chars>t.maxChars||cost.perStage.some(s=>s.addedLines>t.maxStageLines));
+  const wrongStop=expectations.some(t=>t.stop!==undefined && chosen.stop!==t.stop);
+  const unexpected=expectations.some(t=>t.sequence&&JSON.stringify(stages.map(s=>s.id))!==JSON.stringify(t.sequence));
+  return {verified,review,violations,cost,skipped,status:violations.length||missing.length||extra.length||over||wrongStop||unexpected?'failed':'predicted',
     route:chosen.id,reason:route?'등록 요청과 일치':input.reason,auto:[...auto.keys()],
     automaticChars:measure(auto),additionalChars:measure(available)-measure(auto),
     stages,next:stages.find(s=>!s.resume)?.id??null,excluded,
@@ -94,25 +132,36 @@ function simulate(root,input,config=load(root)) {
     missing,extra,over,wrongStop,unexpected};
 }
 
-function audit(root,tests=[],context={}) {
-  const config=load(root);
+function audit(root,tests=[],context={},config=load(root),reader=read) {
   const {modules}=graph(config);
   const files=new Map(),issues=[];
   for(const name of ['AGENTS.md','CLAUDE.md',...[...modules.values()].map(m=>m.file)]) {
-    const text=read(root,name);
+    const text=reader(root,name);
     if(text===null) {issues.push({file:name,reason:'문서 누락'});continue;}
     files.set(name,text);
     if(name==='CLAUDE.md' ? text!=='@AGENTS.md\n' :
         name!=='AGENTS.md' && hash(text)!==config.revisions[name])
       issues.push({file:name,reason:'원본 변경 또는 중복 본문'});
   }
-  const {errors,warnings}=inspectText(root,files);
-  const cases=[...config.routes.map(r=>({request:r.requests[0]})),...tests].map(input=>{
-    try {const result=simulate(root,{...context,...input},config);
-      if(result.status!=='predicted') issues.push({reason:'경로 검증 실패',route:result.route});
+  const {errors,warnings}=inspectText(root,files,reader);
+  const independent=contracts(root,reader);
+  const covered=new Set(independent.filter(t=>!t.conditions?.length&&!t.cwd&&!t.environment).map(t=>key(t.request)));
+  const missing=config.routes.flatMap(r=>r.requests.filter(q=>!covered.has(key(q))).map(()=>r.id));
+  if(missing.length)warnings.push({reason:'독립 검수 기준 미등록',routes:[...new Set(missing)]});
+  const defaults=config.routes.flatMap(r=>r.requests.filter(q=>!covered.has(key(q))).map(request=>({request})));
+  const cases=[...defaults,...independent,...tests].map(input=>{
+    try {const result=simulate(root,{...context,...input},config,reader);
+      if(result.review?.some(msg=>msg.includes('보호 규칙')))
+        warnings.push({route:result.route,reason:'보호 규칙의 적용 여부 미검증'});
+      const failure=result.status==='unresolved'?result.reason:
+        result.violations?.length?'요청 범위를 벗어난 단계 · '+result.violations.join(', '):
+        result.missing?.length?'필수 항목 누락 · '+result.missing.join(', '):
+        result.extra?.length?'금지 항목 포함 · '+result.extra.join(', '):'종료점·단계 순서·열람량 대조 필요';
+      if(result.status!=='predicted') issues.push({reason:failure,route:result.route,violations:result.violations,
+        missing:result.missing,extra:result.extra,wrongStop:result.wrongStop,unexpected:result.unexpected,over:result.over});
       return result;
     } catch(e) {issues.push({reason:e.message});return {status:'failed'};}
   });
-  return {errors:[...errors,...issues],warnings,cases};
+  return {errors:[...errors,...issues],warnings,cases,coverage:{independent:independent.length,unverified:missing.length}};
 }
 module.exports={simulate,audit,entries};

@@ -34,7 +34,7 @@ function fixture(){
     step('review','후보 검수',['inspect']),
     spec('apply','action','후보 반영',['inspect']),spec('create','action','새 리그 제작',['protect'])
   ];
-  const routes=requests.map(([q,id,actions,stop])=>({id,actions,stop,requests:[q]}));
+  const routes=requests.map(([q,id,actions,stop])=>({id,actions:[...actions],stop,requests:[q]}));
   for(const [id,q] of [['apply','후보 반영'],['create','새 리그 제작']])
     routes.push({id,requests:[q],actions:[id],stop:q});
   return {modules,routes};

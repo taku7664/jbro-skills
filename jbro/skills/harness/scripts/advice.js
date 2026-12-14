@@ -2,6 +2,7 @@
 
 const path=require('node:path').posix;
 const {assert}=require('./design');
+const {fixture,entry}=require('./reading');
 
 // Document shape is evidence for review, never permission to rewrite.
 function layouts(facts,links) {
@@ -70,13 +71,19 @@ function advice(data,activities=[],config) {
     if(!f.revision || !/\.md$/i.test(f.path)) continue;
     const incoming=inbound.get(f.path)||new Set();
     const add=(kind,reason,extra={})=>candidates.push({kind,file:f.path,reason,incoming:incoming.size,...extra});
-    if(f.kind==='entry'||f.kind==='document') {
-      const large=f.kind==='entry'?f.lines>40||f.chars>2000:f.lines>80||f.chars>4000;
+    if(fixture.test(f.path))continue;
+    if(f.kind==='entry'||f.kind==='document'||f.kind==='skill') {
+      const large=entry.test(f.path)?f.lines>40||f.chars>2000:f.lines>80||f.chars>4000;
       if(large) add('split','분량 초과 · 독립 작업 단위 확인',{lines:f.lines,chars:f.chars,sections:f.sections});
-      if(f.kind!=='document'||packaged(f.path)||registered.has(f.path)) continue;
-      if(f.hasInput&&f.hasStop) hints.set(f.path,{source:f.path,kind:'skill',
+      if(f.steps>=2) add('workflow','여러 단계가 있는 문서 · 독립 검수와 재개 필요성 확인',{steps:f.steps});
+      if(f.kind!=='document'||registered.has(f.path))continue;
+      const existingSkills=[...incoming].filter(p=>known.get(p)?.kind==='skill');
+      if(existingSkills.length)hints.set(f.path,{source:f.path,kind:'keep',existingSkills,review:'기존 호출 경로와 겹치는지 검토'});
+      else if(incoming.size>=2)hints.set(f.path,{source:f.path,kind:'action',incoming:incoming.size,review:'여러 호출부 확인 · 독립 요청 이력과 도구·테스트 적합성 대조'});
+      if(packaged(f.path))continue;
+      if(!existingSkills.length&&f.hasInput&&f.hasStop) hints.set(f.path,{source:f.path,kind:'skill',
         review:'입력과 종료 절 확인 · 반복 호출과 독립 실행 여부를 확인한 뒤 판단'});
-      else if(f.hasChecks) hints.set(f.path,{source:f.path,kind:'test',
+      else if(!existingSkills.length&&f.hasChecks) hints.set(f.path,{source:f.path,kind:'test',
         review:'검수 절 확인 · 반복 누락과 기계 판정 가능한 조건 검토'});
       if(copies.has(f.revision)) add('dedupe','동일 본문 · 상대 경로와 소유자 대조 후 제거 검토',{keep:copies.get(f.revision)});
       else copies.set(f.revision,f.path);
@@ -88,7 +95,6 @@ function advice(data,activities=[],config) {
         const dirs=new Set([...incoming].map(p=>p.match(/^(.*?(?:plugins|packages|features|services|apps)\/[^/]+)\//)?.[1]));
         if(dirs.size===1 && [...dirs][0]) add('move','한 기능 영역에서만 참조',{to:[...dirs][0]+'/docs/'+path.basename(f.path)});
       }
-      if(f.steps>=2) add('workflow','여러 단계가 있는 문서 · 독립 검수와 재개 필요성 확인',{steps:f.steps});
     }
   }
   for(const m of config?.modules||[]) {
@@ -105,8 +111,10 @@ function advice(data,activities=[],config) {
       Object.keys(signals).every(k=>['repeated','independent','hasInput','hasStop','staged','deterministic',
         'sharedRule','testable','regression'].includes(k)&&typeof signals[k]==='boolean') &&
       typeof evidence==='string' && evidence.trim() && evidence.length<=180,'활동 원본·판단 근거·조건 확인 필요');
-    const kind=classify(signals);
-    actions.push({source,kind,evidence,reason:reasons[kind],retainWorkflow:kind==='skill'&&!!signals.staged});
+    const existingSkills=[...(inbound.get(source)||[])].filter(p=>known.get(p)?.kind==='skill');
+    const result=classify(signals);
+    const kind=result==='skill'&&existingSkills.length?'keep':result;
+    actions.push({source,kind,existingSkills,evidence,reason:reasons[kind],retainWorkflow:kind==='skill'&&!!signals.staged});
     hints.delete(source);
   }
   return {layout:layouts(data.facts,data.links),candidates,actions,review:[...hints.values()]};

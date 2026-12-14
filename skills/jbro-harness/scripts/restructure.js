@@ -46,7 +46,7 @@ function skillText(file,source,op) {
 }
 
 // Resolve the whole operation set before writing, so incoming links can be fixed once.
-function restructure(root,docs,operations) {
+function restructure(root,docs,operations,twin=false) {
   assert(Array.isArray(operations),'변경 목록 확인 필요');
   const used=new Set(),destinations=new Set([...docs.keys()].map(p=>p.toLowerCase()));
   const moved=new Map(),anchors=new Map(),replacements=new Map(),links=[],skills=[];
@@ -103,7 +103,10 @@ function restructure(root,docs,operations) {
     }
   }
   for(const file of moved.values())assert(!used.has(file),'연쇄 이동·중복 제거 대상 충돌');
-  const lookup=(file,anchor)=>anchors.get(file+'#'+anchor)||moved.get(file)||file;
+  const lookup=(file,anchor)=>{
+    if(twin&&file==='CLAUDE.md'&&anchor)file='AGENTS.md';
+    return anchors.get(file+'#'+anchor)||moved.get(file)||file;
+  };
   const result=new Map(docs);
   for(const file of moved.keys())result.delete(file);
   for(const file of replacements.keys())result.set(file,'');

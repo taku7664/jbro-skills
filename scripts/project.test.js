@@ -137,11 +137,13 @@ test('10개 경로를 환경별로 대조하며 선택하지 않은 절차는 �
 });
 
 test('조건부 참조·동일 후보 재개·입력 변경과 금지 동작을 판정한다',t=>{
-  const {root,install}=sandbox(t);install();
+  const {root,write,install}=sandbox(t);install();
+  write('proof.txt','검수 결과');
+  const proof={file:'proof.txt',hash:require(base+'files').hash('검수 결과')};
   const tc={...trials()[7],revision:'v1',conditions:['bone']};
   const report=simulate(root,tc);
   assert.ok(report.stages[2].documents.some(d=>d.id==='joint'));
-  const completed=Object.fromEntries(report.stages.slice(0,3).map(s=>[s.id,{fingerprint:s.fingerprint,proof:'evidence'}]));
+  const completed=Object.fromEntries(report.stages.slice(0,3).map(s=>[s.id,{fingerprint:s.fingerprint,proof}]));
   assert.equal(simulate(root,{...tc,completed}).next,'review');
   assert.equal(simulate(root,{...tc,completed,revision:'v2'}).next,'repair');
   const failure=simulate(root,{...tc,expect:{include:['missing'],exclude:['joint'],maxFiles:1}});

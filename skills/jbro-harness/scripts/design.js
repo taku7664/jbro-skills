@@ -37,7 +37,12 @@ function graph(data) {
       (!m.source || !file.startsWith('.jbro-harness/')),'참조 경로 확인: '+m.id);
     assert(!paths.has(file.toLowerCase()),'소유자 중복: '+file);
     paths.add(file.toLowerCase());
+    for(const flag of [m.when,m.unless,m.recoverTo])if(flag!==undefined) {
+      assert(m.kind==='step','단계 조건 확인 필요');ids([flag]);
+    }
+    assert(!m.when||m.when!==m.unless,'충돌하는 단계 조건');
     modules.set(m.id,{id:m.id,title:m.title,kind:m.kind,file,external:!!m.source,
+      when:m.when,unless:m.unless,recoverTo:m.recoverTo,run:ids(m.run),
       need:ids(m.need),steps:ids(m.steps),optional:m.optional??{}, related:ids(m.related)});
   }
   const required=ids(data.required);
@@ -66,7 +71,13 @@ function graph(data) {
     for(const [flag,refs] of Object.entries(m.optional)) {ids([flag]);ids(refs);}
     assert((m.kind==='workflow')===(m.steps.length>0),'단계와 워크플로 확인: '+id);
     for(const step of m.steps) assert(modules.get(step)?.kind==='step','단계 유형 확인: '+step);
-    for(const dep of [...m.need,...m.steps,...Object.values(m.optional).flat()]) visit(dep);
+    for(const [i,id] of m.steps.entries()){
+      const target=modules.get(id).recoverTo;
+      if(target)assert(m.steps.slice(0,i).includes(target),'복귀 대상은 앞선 단계여야 합니다.');
+    }
+    for(const id of m.run)assert(['workflow','action','check'].includes(m.kind) &&
+      modules.get(id)?.kind==='workflow','선행 실행 워크플로 확인 필요');
+    for(const dep of [...m.need,...m.steps,...m.run,...Object.values(m.optional).flat()]) visit(dep);
     for(const target of m.related) assert(modules.has(target),'참고 링크 누락: '+target);
     stack.delete(id);
     visited.add(id);
@@ -80,6 +91,8 @@ function graph(data) {
     visit(id);
   }
   for (const id of modules.keys()) assert(visited.has(id),'도달할 수 없는 모듈: '+id);
+  for(const m of modules.values())for(const dep of [...m.need,...Object.values(m.optional).flat()])
+    assert(modules.get(dep).kind!=='workflow','워크플로 실행은 run, 참고만 하면 related로 구분하세요: '+dep);
   return {modules,routes,required};
 }
 const key=q=>q.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
@@ -87,12 +100,16 @@ const key=q=>q.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ');
 function render(m,src,modules) {
   const link=id=>'['+modules.get(id).title+']('+path.relative(path.dirname(m.file),modules.get(id).file).replaceAll(' ','%20')+')';
   const lines=['# '+m.title,'목적 — '+field(src.purpose),'적용 범위 — '+field(src.scope),'다루지 않는 것 — '+field(src.exclude)];
+  if(m.run.length) lines.push('먼저 실행 — '+m.run.map(link).join(' → '));
+  if(m.when)lines.push('실행 조건 — '+m.when);
+  if(m.unless)lines.push('생략 조건 — '+m.unless);
+  if(m.recoverTo)lines.push('실패 시 돌아갈 단계 — '+link(m.recoverTo));
   if(m.need.length) lines.push('먼저 확인 — '+m.need.map(link).join(' · '));
   for(const [when,refs] of Object.entries(m.optional)) lines.push(when+' 조건에서만 — '+refs.map(link).join(' · '));
   const heading={rule:'규칙',step:'해야 할 일',action:'해야 할 일',workflow:'진행 조건',check:'판정 기준',reference:'참조'}[m.kind];
   if(m.kind==='step') lines.push('입력 — '+field(src.input));
   lines.push('## '+heading,field(src.body));
-  if(m.steps.length) lines.push('## 작업 순서',m.steps.map((id,i)=>(i+1)+'. '+link(id)).join('\n'));
+  if(m.steps.length) lines.push('## 작업 순서',m.steps.map((id,i)=>(i+1)+'. '+link(id)+(modules.get(id).when?' · 실행 조건 '+modules.get(id).when:'')+(modules.get(id).unless?' · 생략 조건 '+modules.get(id).unless:'')).join('\n'));
   if(m.kind==='step') lines.push('산출물 — '+field(src.output));
   if(m.kind!=='reference') lines.push('## '+(m.kind==='rule'?'위반 시 처리':'완료 조건과 검수'),field(src.check));
   if(m.kind==='step') lines.push('실패 시 복귀 — '+field(src.recover));
@@ -155,15 +172,15 @@ function preview(root,draft,reader=read) {
     files.set(m.file,text);
     revisions[m.file]=hash(text);
     if(old?.revisions?.[m.file]!==revisions[m.file]) impacts.push(m.id);
-    const {id,kind,title,need,steps,optional,related,source,location}=src;
-    meta[i]={id,kind,title,need,steps,optional,related,source,location};
+    const {id,kind,title,need,steps,optional,related,source,location,when,unless,recoverTo,run}=src;
+    meta[i]={id,kind,title,need,steps,optional,related,source,location,when,unless,recoverTo,run};
   }
   // Changed sources affect actions even when link paths stay the same.
   const affected=new Map(impacts.map(id=>[id,true]));
   function depends(id) {
     if(!affected.has(id)) {
       const m=model.modules.get(id);
-      affected.set(id,[...m.need,...m.steps,...Object.values(m.optional).flat()].some(depends));
+      affected.set(id,[...m.need,...m.steps,...m.run,...Object.values(m.optional).flat()].some(depends));
     }
     return affected.get(id);
   }
@@ -184,7 +201,21 @@ function preview(root,draft,reader=read) {
     const before=reader(root,file);
     if(before!==after) change.push({file,before,after});
   }
-  const digest=hash(JSON.stringify([root,change,config]));
+  const {contractFile}=require('./contracts');
+  const current=reader(root,contractFile);
+  if(draft.expectations!==undefined){
+    const after=JSON.stringify(draft.expectations,null,2)+'\n';
+    assert(!current||JSON.stringify(JSON.parse(current))===JSON.stringify(draft.expectations),
+      '기존 독립 검수 기준은 경로 변경과 분리해 검토하세요.');
+    if(current===null){files.set(contractFile,after);change.push({file:contractFile,before:null,after});}
+  }
+  if(!checks.errors.length){
+    const overlay=(dir,file)=>files.has(file)?files.get(file):reader(dir,file);
+    const validation=require('./routes').audit(root,[],{},config,overlay);
+    checks.errors.push(...validation.errors);
+    checks.warnings=validation.warnings.concat(checks.warnings.filter(w=>!w.file));
+  }
+  const digest=hash(JSON.stringify([root,change,config,current]));
   return {root,digest,change,impacts,affectedRoutes,config,...checks};
 }
 module.exports={graph,preview,key,index,inspectText,start,end,assert,entry};

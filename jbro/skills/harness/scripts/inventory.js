@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {read,safePart,size,hash} = require('./files');
-const {headings,references}=require('./markdown');
+const {headings,references,imports}=require('./markdown');
 
 function role(name) {
   if (/^(AGENTS(?:\.override)?|CLAUDE(?:\.local)?)\.md$/i.test(name)) return 'entry';
@@ -19,6 +19,7 @@ function role(name) {
 // Return locations and fingerprints, never the actual lines, script bodies or command arguments.
 function analyze(root) {
   const facts=[], gaps=[], candidates=[], links=[];
+  const texts=new Map(),anchors=new Map(),anchorsPending=[];
   let visited=0;
   function visit(dir) {
     const entries = fs.readdirSync(path.join(root,dir),{withFileTypes:true});
@@ -30,11 +31,11 @@ function analyze(root) {
         if (!fs.existsSync(path.join(root,name,'.git'))) visit(name);
         continue;
       }
-      if (!entry.isFile() || !/\.(md|[cm]?[jt]sx?|py|cs|cpp|h|rs|go|ya?ml|sln|csproj)$|^(package\.json|Cargo.toml|pyproject.toml|CMakeLists.txt|Makefile|go.mod)$/i.test(entry.name)) continue;
+      if (!entry.isFile() || !/\.(md|[cm]?[jt]sx?|py|cs|cpp|h|rs|go|ya?ml|sln|csproj|java|kt|rb|php|ps1|sh|html|toml|json|jsonc|xml|vue|svelte)$|^(package\.json|Cargo.toml|pyproject.toml|CMakeLists.txt|Makefile|go.mod)$/i.test(entry.name)) continue;
       const kind=role(entry.name);
       const fact={path:name,kind};
       facts.push(fact);
-      if (['history','code'].includes(kind) || entry.name==='CLAUDE.local.md') continue;
+      if (['history','code'].includes(kind) || /^(?:CLAUDE\.local|MISTAKES(?:\.template)?)\.md$/i.test(entry.name)) continue;
       let src;
       try {src=read(root,name);} catch {gaps.push({path:name,reason:'읽기 제외'});continue;}
       if (src===null) {gaps.push({path:name,reason:'파일 변경'});continue;}
@@ -47,7 +48,10 @@ function analyze(root) {
         } catch {gaps.push({path:name,reason:'설정 형식 확인 필요'});}
       }
       if (!/\.md$/i.test(name)) continue;
-      const sections=headings(src).filter(h=>h.level===2);
+      texts.set(name,src);
+      const outline=headings(src);
+      anchors.set(name,new Set(outline.map(h=>h.key)));
+      const sections=outline.filter(h=>h.level===2);
       fact.sections=sections.map(h=>h.line);
       fact.steps=sections.filter(h=>/^(?:\d+[.) ]|단계|step\s*\d)/i.test(h.title)).length;
       // Only structural indicators leave the scan. Confirm the semantics separately.
@@ -57,12 +61,17 @@ function analyze(root) {
       fact.hasChecks=/검수|검증|테스트|verification|checks?/i.test(titles);
       for (const match of src.matchAll(/^#{1,4}\s+.*?\b(Opinion|Outcome|Remaining|What|Why|How)\b/gmi))
         candidates.push({path:name,line:line(match.index),heading:match[1],status:'적용 범위 확인 필요'});
-      for(const {target,line:at} of references(src,name)) {
-        if(target!==name && target.split('/').every(safePart)) links.push({from:name,to:target,line:at});
+      for(const {target,line:at,anchor,imported} of [...references(src,name),...imports(src,name)]) {
+        if(target.split('/').every(safePart)){
+          if(target!==name||anchor) links.push({from:name,to:target,line:at,...(imported?{imported:true}:{})});
+          if(anchor)anchorsPending.push({file:name,line:at,target,anchor});
+        }else if(imported) gaps.push({path:name,line:at,reason:'외부 가져오기 확인 필요'});
       }
     }
   }
   visit('');
+  for(const {file,line,target,anchor} of anchorsPending)if(anchors.has(target)&&!anchors.get(target).has(anchor))
+    gaps.push({from:file,line,to:target,reason:'참조 절 미확인'});
   const names=new Set(facts.map(f=>f.path));
   for (const link of links) if (!names.has(link.to)) gaps.push({...link,reason:'참조 위치 미확인'});
   if (!facts.some(f=>f.kind==='entry')) gaps.push({reason:'진입 지침 미확인'});
@@ -72,6 +81,6 @@ function analyze(root) {
     if (names.has(other) && read(root,f.path).trim()!=='@AGENTS.md')
       conflicts.push({paths:[other,f.path],reason:'독립 본문 대조 필요'});
   }
-  return {root,facts,candidates,conflicts,gaps,links};
+  return Object.defineProperty({root,facts,candidates,conflicts,gaps,links},'texts',{value:texts});
 }
 module.exports={analyze};
