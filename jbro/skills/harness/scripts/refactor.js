@@ -8,6 +8,8 @@ const {restructure,privateDoc,addSkills}=require('./restructure');
 const {transact}=require('./apply');
 const {quality}=require('./quality');
 const {paths}=require('./reading');
+const {measure,compare}=require('./measurement');
+const {planTests}=require('./test-scope');
 const {audit}=require('./routes');
 const {contractFile}=require('./contracts');
 const {improvements}=require('./observations');
@@ -66,10 +68,11 @@ function plan(root,input={}) {
     return {name:op.name,overlap,decision:decision?.kind||'unverified',
       review:decision?.kind==='skill'?'독립 호출 근거 확인':'직접 지정한 생성 요청인지, 도구·테스트가 더 적합한지 확인'};
   });
+  if(input.testScope)review.testScope=planTests(data,input.testScope);
   if(!operations.length&&!input.draft){
     const validation=config?audit(root,input.tests,{},config):null;
     const warnings=[...data.gaps,...diagnostics.conflicts,...(validation?.warnings||[])];
-    return {...review,coverage:validation?.coverage,change:[],links:[],errors:validation?.errors||[],warnings,digest:null};
+    return {...review,coverage:validation?.coverage,change:[],links:[],errors:[...(validation?.errors||[]),...(review.testScope?.issues||[])],warnings,digest:null};
   }
 
   const docs=new Map();
@@ -134,7 +137,16 @@ function plan(root,input={}) {
     comparison.routesAfter=measure(after);
     if(prior)comparison.routesBefore=measure(audit(root,input.tests,{},JSON.parse(prior)));
   }
-  const digest=hash(JSON.stringify({root,input,inputs:affected.inputs,consumers:affected.consumers,change,errors}));
+  if(input.objective){
+    assert(!input.afterReadPaths,'절감 목표는 동일한 요청으로 비교하세요.');
+    review.forecast=compare(measure(data.texts,input),measure(new Map([...result].filter(([f])=>/\.md$/i.test(f))),input));
+    if(review.forecast.status==='unverified')errors.push({reason:'필수 본문 또는 단계 보존 미확인'});
+  }
+  errors.push(...(review.testScope?.issues||[]));
+  const policies=data.facts.filter(f=>/(^|\/)(package\.json|\.github\/workflows\/.*\.ya?ml|\.gitlab-ci\.yml)$/.test(f.path))
+    .map(f=>[f.path,f.revision]);
+  const digest=hash(JSON.stringify({root,input,inputs:affected.inputs,consumers:affected.consumers,change,errors,
+    policies,tests:review.testScope?.digest,forecast:review.forecast}));
   return {...review,comparison,consumers:affected.consumers,links,change,errors,warnings,digest};
 }
 
@@ -153,6 +165,13 @@ function refactor(root,input,digest,state,hook) {
   const p=plan(root,input);
   assert(p.digest===digest,'제안 이후 변경이 있습니다. 다시 비교하세요.');
   assert(!p.errors.length,'변경 보류 · '+(p.errors[0]?.reason||'변경 후 참조 확인 필요'));
-  return transact(root,p.change,state,hook,'refactor');
+  const result=transact(root,p.change,state,hook,'refactor');
+  if(!p.forecast)return result;
+  try{
+    result.measurement=compare(p.forecast.before,measure(analyze(root).texts,input));
+    if(JSON.stringify(result.measurement.after)!==JSON.stringify(p.forecast.after))result.measurement.status='unverified';
+  }catch{result.measurement={status:'unverified'};}
+  if(result.measurement.status!=='reduced')result.status='failed';
+  return result;
 }
 module.exports={propose,refactor};

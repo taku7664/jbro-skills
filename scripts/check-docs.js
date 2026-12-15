@@ -20,6 +20,12 @@ const distribution = p => p.startsWith('jbro/') ? 'jbro' : 'codex';
 
 function check(files, warnings = []) {
   const errors = [];
+  const principles=require('../skills/jbro-harness/scripts/principles');
+  const readme=files.get('README.md');
+  try {
+    const generated=principles.render(readme,files.get('skills/jbro-harness/'+principles.source));
+    if(readme!==generated)errors.push('README.md — 설계 철학 원문 불일치');
+  } catch {errors.push('설계 철학 원문 또는 README 절 확인 필요');}
   function expect(ok, p, msg) { if (!ok) errors.push(p + ' — ' + msg); }
   for (const p of ['README.md', 'CONTRIBUTING.md', 'docs/install.md', 'docs/troubleshooting.md',
     'docs/project.md', 'AGENTS.md', 'CLAUDE.md', '.github/pull_request_template.md', ...Object.keys(routes).flatMap(name =>
@@ -66,6 +72,9 @@ function check(files, warnings = []) {
         else if (line.length > limit) warnings.push(p+' — '+field+' 권장 길이는 '+limit+'자입니다.');
       }
       const refs = links(body);
+      if(['harness','jbro-harness'].includes(name))
+        for(const ref of [principles.source,'references/audit.md','references/test-scope.md'])
+          expect(refs.includes(ref),p,'작업 경로 누락 '+ref);
       expect(refs.every(l => /^(references|templates|scripts)\/[\w.-]+$/.test(l)),p,'스킬 내부 자료만 연결');
       for (const f of routes[p.startsWith('jbro/') ? 'jbro-'+name : name] || [])
         expect(refs.includes(f.includes('/') ? f : 'references/'+f),p,'작업 경로 누락 '+f);

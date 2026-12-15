@@ -16,9 +16,20 @@ function context({environment,cwd,conditions,revision,failed,completed,invalidat
   return {environment,cwd,conditions,revision,failed,completed,invalidated,changed};
 }
 
-function run([cmd,dir,...args],input) {
+function run(args,input={}) {
+  const result=dispatch(args,input);
+  // simulate is a prediction. Its CLI and the in-process route API share an exact JSON contract.
+  if(['accept','audit','check','propose','refactor','apply','preview','verify','verify-goal','test-scope'].includes(args[0]))
+    result.outcome=require('./decision').outcome(args[0],result);
+  return result;
+}
+function dispatch([cmd,dir,...args],input) {
+  if(cmd==='principles')return require('./principles').principles();
   const root=projectRoot(dir);
   switch(cmd) {
+    case 'audit':return require('./audit').audit(root,input);
+    case 'accept':return require('./decision').accept(root,input,args[0]);
+    case 'test-scope':return require('./test-scope').planTests(analyze(root),input);
     case 'changes':
       if(args.length>1)throw Error('changes ROOT [BEFORE]');
       return require('./change-review').scope(root,args[0],input,input.changeReview);
@@ -88,17 +99,17 @@ function run([cmd,dir,...args],input) {
     }
     case 'consent': return consent(root,...args);
     case 'observe': return observe(root,args[0],input);
-    default: throw Error('analyze, structure, relations, changes, propose, refactor, preview, simulate, verify, verify-goal, check, apply, restore, consent, observe, improve 중 선택하세요.');
+    default: throw Error('principles, audit, accept, test-scope, analyze, structure, relations, changes, propose, refactor, preview, simulate, verify, verify-goal, check, apply, restore, consent, observe, improve 중 선택하세요.');
   }
 }
 if(require.main===module) {
   try {
     const args=process.argv.slice(2);
-    const skip=['analyze','consent','restore'].includes(args[0]) || (['propose','check','improve','structure','relations','changes'].includes(args[0])&&process.stdin.isTTY);
+    const skip=['principles','analyze','consent','restore'].includes(args[0]) || (['audit','propose','check','improve','structure','relations','changes'].includes(args[0])&&process.stdin.isTTY);
     const text=skip?'':fs.readFileSync(0,'utf8').trim();
     const result=run(args,text?JSON.parse(text):{});
     console.log(JSON.stringify(result,null,2));
-    if(result.errors?.length || ['failed','unresolved'].includes(result.status)||args[0]==='changes'&&result.issues.length) process.exitCode=1;
+    if(result.errors?.length || ['failed','unresolved','pending'].includes(result.status)||args[0]==='changes'&&result.issues.length) process.exitCode=1;
   } catch(e) {
     console.error(e instanceof SyntaxError?'JSON 형식을 확인하세요.':e.message);
     process.exitCode=2;

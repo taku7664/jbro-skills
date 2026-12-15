@@ -16,8 +16,10 @@ function budget(file,body) {
 }
 
 // A normal link is a choice. Only imports and explicit required references are expanded.
-function paths(texts,options={}) {
+function paths(texts,options={},conditional=[]) {
   const lengths=new Map(),edges=new Map(),skills=new Map();
+  const optional=new Map(conditional.map(r=>[JSON.stringify([r.from,r.to]),r]));
+  if(optional.size!==conditional.length)throw Error('중복 조건부 참조');
   for(const [file,text] of texts) {
     lengths.set(file,size(text));
     if(/(^|\/)SKILL\.md$/i.test(file))skills.set(path.dirname(file),[]);
@@ -27,10 +29,17 @@ function paths(texts,options={}) {
     for(const {target,line,imported} of refs) {
       if(target===file||!texts.has(target))continue;
       const must=imported||/^(?:먼저 확인|공통 기준|필수|반드시|always read|required)\s*[—:·-]/i.test(lines[line-1].trim());
-      paths.set(target,paths.get(target)||!!must);
+      const key=JSON.stringify([file,target]);
+      const proposed=must&&!imported&&optional.has(key);
+      if(proposed){
+        if(!optional.get(key).when?.trim())throw Error('사용 조건 확인 필요');
+        optional.delete(key);
+      }
+      paths.set(target,paths.get(target)||!!must&&!proposed);
     }
     edges.set(file,paths);
   }
+  if(optional.size)throw Error('명시된 필수 참조를 확인하세요.');
   for(const file of texts.keys()){
     let dir=path.dirname(file);
     while(dir!=='.'&&!skills.has(dir))dir=path.dirname(dir);
@@ -64,7 +73,7 @@ function paths(texts,options={}) {
     }
     const unused=others.filter(f=>!seen.has(f));
     const peak=Math.max(0,...stages.map(s=>s.addedLines));
-    return {id,mode,estimate:true,entryLines,uniqueLines:total(seen),peakAddedLines:peak,
+    return {id,mode,estimate:true,requiredFiles:[...seen],entryLines,uniqueLines:total(seen),peakAddedLines:peak,
       reusedLines:stages.reduce((n,s)=>n+s.reusedLines,0),stages,missing:[...missing],
       separateLines:total(unused),separate:unused.slice(0,15).map(file=>({file,...lengths.get(file)}))};
   }
@@ -83,7 +92,7 @@ function paths(texts,options={}) {
     reports.push(result);
   }
   for(const [dir,files] of skills){
-    if(fixture.test(dir)||options.focus&&!dir.startsWith(options.focus))continue;
+    if(fixture.test(dir)&&!options.focus||options.focus&&dir+'/'!==options.focus&&!dir.startsWith(options.focus))continue;
     if(!options.focus&&dir.startsWith('jbro/skills/')&&skills.has(dir.replace('jbro/skills/','skills/jbro-')) &&
       files.every(f=>texts.get(f.replace('jbro/skills/','skills/jbro-'))?.replace(/^name: jbro-/m,'name: ')===texts.get(f)))continue;
     const initial=files.filter(f=>/\/SKILL\.md$/i.test('/'+f)||workflow.test(f));
@@ -92,7 +101,7 @@ function paths(texts,options={}) {
     reports.push(measure(dir,initial,steps,files,'inferred'));
   }
   for(const [file] of texts){
-    if(!/(^|\/)(AGENTS|CLAUDE)\.md$/i.test(file)||fixture.test(file)||options.focus&&!file.startsWith(options.focus))continue;
+    if(!/(^|\/)(AGENTS|CLAUDE)\.md$/i.test(file)||fixture.test(file)&&!options.focus||options.focus&&!file.startsWith(options.focus))continue;
     const p=measure(file,[file],[],[],'entry');
     p.choices=[...(edges.get(file)||[])].filter(([,required])=>!required)
       .map(([target])=>({file:target,additionalLines:total(expand([target]))})).slice(0,20);

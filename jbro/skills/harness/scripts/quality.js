@@ -63,9 +63,9 @@ function quality(data,config,options={}) {
     return scope.has(dir);
   };
   for(const [file,text] of texts){
-    if(fixture.test(file)||options.focus&&!file.startsWith(options.focus))continue;
+    if(fixture.test(file)&&!(options.includeAll&&options.focus)||options.focus&&!file.startsWith(options.focus))continue;
     const kind=owned.get(file);
-    if(!kind&&!entry.test(file)&&!inside(file)&&!workflow.test(file)&&!stage.test(file)&&
+    if(!options.includeAll&&!kind&&!entry.test(file)&&!inside(file)&&!workflow.test(file)&&!stage.test(file)&&
       !/(^|\/)(rules?|actions?|forms?|workflows?|guides?|instructions?|\.jbro-harness)\//i.test(file)&&
       !/규칙|검수|체크리스트|절차|작업 순서|workflow|instructions/i.test(text.slice(0,1500)))continue;
     // Skip only verified distribution twins; keep auditing the originals inside each package.
@@ -97,8 +97,9 @@ function quality(data,config,options={}) {
   for(const f of findings)f.action=f.over&&f.sections.length>1?'절별로 필요한 요청을 비교해 독립된 절만 분리':
     f.over?'한 번에 필요한 본문인지 확인하고 별도 양식·예시를 연결':'역할과 종료 조건 대조 후 유지 또는 분리';
   const plan=paths(texts,options);
-  const conflicts=[...data.conflicts];
+  const conflicts=data.conflicts.filter(c=>!options.includeAll||!options.focus||c.paths.some(f=>f.startsWith(options.focus)));
   for(const [file,text] of texts){
+    if(options.includeAll&&options.focus&&!file.startsWith(options.focus))continue;
     if(!/(?:^|\/)(?:AGENTS(?:\.override)?|CLAUDE)\.md$/i.test(file)||!file.includes('/'))continue;
     let dir=path.dirname(file);
     while(dir!=='.'){

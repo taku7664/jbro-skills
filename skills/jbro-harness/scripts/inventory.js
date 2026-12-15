@@ -57,7 +57,7 @@ function analyze(root) {
       if (src===null) {gaps.push({path:name,reason:'파일 변경'});continue;}
       if(!/\.md$/i.test(name)){
         bytes+=Buffer.byteLength(src);sources.set(name,src);
-        if(kind==='code'){fact.inspection='static';continue;}
+        if(kind==='code')fact.inspection='static';
       }
       Object.assign(fact,size(src),{revision:hash(src)});
       const line = offset=>src.slice(0,offset).split('\n').length;
@@ -104,6 +104,7 @@ function analyze(root) {
   }
   const topology=structure(facts,sources,excluded);
   topology.relations=require('./relations').discover(facts,sources,texts,[...links,...resources],topology);
-  return Object.defineProperty({root,facts,candidates,conflicts,gaps,links,structure:topology},'texts',{value:texts});
+  return Object.defineProperties({root,facts,candidates,conflicts,gaps,links,structure:topology},
+    {texts:{value:texts},sources:{value:sources}});
 }
 module.exports={analyze};

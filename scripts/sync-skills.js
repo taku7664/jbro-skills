@@ -9,6 +9,14 @@ const twinPath=p=>p.replace(/^skills\/jbro-/,'jbro/skills/');
 const claudeVersion=(p,s)=>p.endsWith('/SKILL.md') ? s.replace(/^name: jbro-/m,'name: ') : s;
 function sync(apply) {
   const changed=[];
+  const principles=require('../skills/jbro-harness/scripts/principles');
+  const readme=path.join(root,'README.md');
+  const current=fs.readFileSync(readme,'utf8');
+  const next=principles.render(current,fs.readFileSync(path.join(src,'jbro-harness',principles.source),'utf8'));
+  if(next!==current){
+    changed.push('README.md');
+    if(apply)fs.writeFileSync(readme,next);
+  }
   function visit(name) {
     for(const item of fs.readdirSync(path.join(src,name),{withFileTypes:true})) {
       const rel=path.join(name,item.name);
