@@ -66,10 +66,10 @@ function rewrite(text,from,to,lookup) {
   });
   return {text:result,links:nextLinks};
 }
-function references(text,file) {
+function references(text,file,allTargets=false) {
   const refs=[];
   rewrite(text,file,file,(target,anchor,line)=>{
-    if(/\.md$/i.test(target)) refs.push({target,anchor,line});
+    if(allTargets||/\.md$/i.test(target)) refs.push({target,anchor,line});
     return target;
   });
   return refs;
@@ -84,4 +84,4 @@ function imports(text,file) {
   });
   return out;
 }
-module.exports={headings,rewrite,slug,references,imports};
+module.exports={scan,headings,rewrite,slug,references,imports};

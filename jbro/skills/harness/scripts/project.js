@@ -12,13 +12,17 @@ const {index}=require('./design');
 const {quality}=require('./quality');
 const {propose,refactor}=require('./refactor');
 
-function context({environment,cwd,conditions,revision,failed,completed,invalidated}) {
-  return {environment,cwd,conditions,revision,failed,completed,invalidated};
+function context({environment,cwd,conditions,revision,failed,completed,invalidated,changed}) {
+  return {environment,cwd,conditions,revision,failed,completed,invalidated,changed};
 }
 
 function run([cmd,dir,...args],input) {
   const root=projectRoot(dir);
   switch(cmd) {
+    case 'changes':
+      if(args.length>1)throw Error('changes ROOT [BEFORE]');
+      return require('./change-review').scope(root,args[0],input,input.changeReview);
+    case 'relations':return require('./relations').report(analyze(root).structure,input);
     case 'structure':return summary(analyze(root).structure,input);
     case 'analyze': {
       const data=analyze(root);
@@ -43,14 +47,14 @@ function run([cmd,dir,...args],input) {
     case 'apply': return apply(root,input,args[0],args[1]);
     case 'restore': return restore(root,...args);
     case 'verify-goal':
-      if(!args[0]||args.length>2)throw Error('verify-goal ROOT PLAN_DIR [PROOF_DIR]');
-      return require('./goal').verifyGoal(root,args[0],args[1],input);
+      if(!args[0]||args.length>3)throw Error('verify-goal ROOT PLAN_DIR [PROOF_DIR [BEFORE]]');
+      return require('./goal').verifyGoal(root,args[0],args[1],input,args[2]);
     case 'verify':
     case 'simulate': {
-      if(args.length>1)throw Error('근거 폴더는 하나만 지정하세요.');
+      if(args.length>2)throw Error('근거 폴더와 변경 전 사본을 확인하세요.');
       const proofRoot=args[0]?projectRoot(args[0]):root;
       const evaluate=q=>{
-        const result=simulate(root,q,undefined,read,proofRoot);
+        const result=simulate(root,q,undefined,read,proofRoot,args[1]);
         if(cmd==='verify')return {...result,routeStatus:result.status,status:result.verified?'verified':'failed'};
         return result;
       };
@@ -60,7 +64,8 @@ function run([cmd,dir,...args],input) {
         const out=evaluate({...context(input),...(typeof item==='string'?{request:item}:item)});
         if(out.status!=='predicted')return out;
         return {route:out.route,stages:out.stages.map(s=>s.id),stop:out.stop,
-          chars:out.automaticChars+out.additionalChars,status:out.status,verified:out.verified,routeVerified:out.routeVerified,completion:out.completion,review:out.review,cost:out.cost};
+          chars:out.automaticChars+out.additionalChars,status:out.status,verified:out.verified,routeVerified:out.routeVerified,completion:out.completion,review:out.review,cost:out.cost,
+          changes:out.stages.filter(s=>s.changes).map(s=>s.changes)};
       });
       return {cases,errors:cases.filter(c=>c.status!==(cmd==='verify'?'verified':'predicted'))};
     }
@@ -83,17 +88,17 @@ function run([cmd,dir,...args],input) {
     }
     case 'consent': return consent(root,...args);
     case 'observe': return observe(root,args[0],input);
-    default: throw Error('analyze, structure, propose, refactor, preview, simulate, verify, verify-goal, check, apply, restore, consent, observe, improve 중 선택하세요.');
+    default: throw Error('analyze, structure, relations, changes, propose, refactor, preview, simulate, verify, verify-goal, check, apply, restore, consent, observe, improve 중 선택하세요.');
   }
 }
 if(require.main===module) {
   try {
     const args=process.argv.slice(2);
-    const skip=['analyze','consent','restore'].includes(args[0]) || (['propose','check','improve'].includes(args[0])&&process.stdin.isTTY);
+    const skip=['analyze','consent','restore'].includes(args[0]) || (['propose','check','improve','structure','relations','changes'].includes(args[0])&&process.stdin.isTTY);
     const text=skip?'':fs.readFileSync(0,'utf8').trim();
     const result=run(args,text?JSON.parse(text):{});
     console.log(JSON.stringify(result,null,2));
-    if(result.errors?.length || ['failed','unresolved'].includes(result.status)) process.exitCode=1;
+    if(result.errors?.length || ['failed','unresolved'].includes(result.status)||args[0]==='changes'&&result.issues.length) process.exitCode=1;
   } catch(e) {
     console.error(e instanceof SyntaxError?'JSON 형식을 확인하세요.':e.message);
     process.exitCode=2;

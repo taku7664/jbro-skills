@@ -39,7 +39,7 @@ function entries(root,env,cwd,reader=read) {
   return files;
 }
 
-function simulate(root,input,config=load(root),reader=read,proofRoot=root) {
+function simulate(root,input,config=load(root),reader=read,proofRoot=root,before) {
   const {modules,routes,required}=graph(config);
   const route=routes.find(r=>r.requests.some(q=>key(q)===key(input.request||'')));
   const chosen=input.route ? routes.find(r=>r.id===input.route):route;
@@ -84,11 +84,14 @@ function simulate(root,input,config=load(root),reader=read,proofRoot=root) {
     const rule=stagePolicy(expectations,id);
     const inputs=inputHashes(root,rule,reader);
     const coverage=assessCoverage(root,rule,input.revision);
+    const changes=require('./change-review').assess(root,rule,before,input,proofRoot);
+    if(changes)inputs.push(['@changes',changes.digest??null]);
     if(coverage?.discovery?.digest)inputs.push(['@discovery',coverage.discovery.digest]);
     previous=hash(JSON.stringify([previous,id,rule,inputs,documents.map(d=>[d.file,config.revisions[d.file]])]));
     const evidence=Object.hasOwn(input.completed||{},id)?input.completed[id]:undefined;
-    const proof=inspectProof(rule,{route:chosen.id,stage:id,revision:input.revision,fingerprint:previous},
+    const proof=inspectProof(rule,{route:chosen.id,stage:id,revision:input.revision,fingerprint:previous,changes},
       evidence?.proof,proofRoot);
+    if(changes)proof.issues.push(...changes.issues);
     if(inputs.some(([,digest])=>digest===null))proof.issues.push('검증 대상 파일 누락 또는 확인 불가');
     if(evidence&&evidence.fingerprint!==previous)proof.issues.push('이전 단계·입력·검사 기준 변경');
     if(revoked.includes(id))proof.issues.push('완료 판정 철회');
@@ -99,7 +102,7 @@ function simulate(root,input,config=load(root),reader=read,proofRoot=root) {
     proof.valid=!proof.issues.length;
     if(!allowResume)proof.blockedBy=stages.find(s=>!s.resume)?.id;
     allowResume=allowResume&&proof.valid;
-    stages.push({id,...(coverage?{coverage}:{}),documents,fingerprint:previous,resume:allowResume,proof,
+    stages.push({id,...(coverage?{coverage}:{}),...(changes?{changes}:{}),documents,fingerprint:previous,resume:allowResume,proof,
       ...(rule?{risk:rule.risk,outside:rule.outside||[]}:{} )});
     // Invalidate downstream results when the upstream evidence changes.
     if(evidence?.proof?.hash)previous=hash(JSON.stringify([previous,evidence.proof.hash]));
@@ -143,6 +146,10 @@ function simulate(root,input,config=load(root),reader=read,proofRoot=root) {
   const measure=map=>[...map.values()].reduce((sum,text)=>sum+size(text).chars,0);
   const routeVerified=expectations.length>0;
   const review=[];
+  if((input.changed!==undefined||before)&&!stages.some(s=>s.changes)){
+    review.push('변경 영향 검토 기준 미등록');
+    for(const stage of stages)stage.resume=false;
+  }
   if(!routeVerified)review.push('해당 요청·조건에 독립 검수 기준이 없음');
   if(stages.some(s=>/^(commit|publish|deploy)$/.test(s.id)) &&
     [...modules.values()].some(m=>m.kind==='rule'&&/security|보안|민감정보/.test(m.id+' '+m.title)) &&

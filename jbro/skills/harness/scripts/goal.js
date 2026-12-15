@@ -54,7 +54,7 @@ function goalScope(plan,spec,pin) {
   return {scope,docs,common};
 }
 
-function verifyGoal(root,planDir,proofDir,input) {
+function verifyGoal(root,planDir,proofDir,input,before) {
   const plan=projectRoot(planDir);
   const proofRoot=proofDir?projectRoot(proofDir):plan;
   const spec=JSON.parse(read(plan,'checks.json'));
@@ -73,10 +73,15 @@ function verifyGoal(root,planDir,proofDir,input) {
     const inputs=inputHashes(root,rule,read);
     inputs.push(['@goal',common],['@phase',scope.mode==='goal'?(docs.get(stage)??null):'checklist']);
     const coverage=assessCoverage(root,rule,input.revision);
+    const changes=require('./change-review').assess(root,rule,before,input,proofRoot);
+    if(changes)inputs.push(['@changes',changes.digest??null]);
     if(coverage?.discovery?.digest)inputs.push(['@discovery',coverage.discovery.digest]);
     const parents=dependsOn.map(dep=>[dep,phases.get(dep).fingerprint,completed[dep]?.proof?.hash]);
     const fingerprint=hash(JSON.stringify([root,route,stage,input.revision,parents,rule,inputs]));
-    const proof=inspectProof(rule,{route,stage,fingerprint,revision:input.revision},completed[stage]?.proof,proofRoot);
+    const proof=inspectProof(rule,{route,stage,fingerprint,revision:input.revision,changes},completed[stage]?.proof,proofRoot);
+    if(changes)proof.issues.push(...changes.issues);
+    if((input.changed!==undefined||before)&&!spec.phases.some(p=>p.evidence?.changeReview))
+      proof.issues.push('변경 영향 검토 기준 미등록');
     const blockedBy=dependsOn.filter(dep=>phases.get(dep).status!=='verified');
     if(invalidated.includes(stage))proof.issues.push('완료 판정 철회');
     if(inputs.some(([,digest])=>!digest))proof.issues.push('검증 대상 또는 단계 문서 누락·확인 불가');
@@ -88,7 +93,7 @@ function verifyGoal(root,planDir,proofDir,input) {
     proof.valid=!proof.issues.length;
     const status=blockedBy.length?'blocked':proof.valid?'verified':
       Object.hasOwn(completed,stage)||invalidated.includes(stage)?'reopened':'pending';
-    phases.set(stage,{id:stage,...(coverage?{coverage}:{}),status,fingerprint,blockedBy,proof,outside:rule.outside||[]});
+    phases.set(stage,{id:stage,...(coverage?{coverage}:{}),...(changes?{changes}:{}),status,fingerprint,blockedBy,proof,outside:rule.outside||[]});
   }
   for(const key of [...Object.keys(completed),...invalidated])assert(phases.has(key),'등록되지 않은 단계');
   const stages=[...phases.values()];

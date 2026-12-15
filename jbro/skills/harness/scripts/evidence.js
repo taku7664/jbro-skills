@@ -23,6 +23,7 @@ function validatePolicy(expect) {
   for(const [stage,rule] of Object.entries(expect.evidence)){
     assert(expect.sequence.includes(stage)&&object(rule),'실행 순서 밖 증거 기준: '+stage);
     const {risk,inputs,targets,checks,outside=[]}=rule;
+    if(rule.changeReview!==undefined)require('./change-review').validateLinks(rule.changeReview);
     if(rule.artifacts!==undefined)assert(unique(rule.artifacts,p=>text(p)&&p.split('/').every(safePart)),
       '증거 원본 목록 확인 필요');
     assert(['standard','high','validator'].includes(risk)&&text(rule.oracle),'위험도와 독립 판정 근거 확인: '+stage);
@@ -131,6 +132,7 @@ function inspectProof(rule,context,proof,proofRoot) {
     data=JSON.parse(raw);
   } catch {return fail('읽을 수 없는 근거 또는 JSON 형식 오류');}
   const fields=['version','route','stage','revision','fingerprint','results'];
+  if(rule.changeReview)fields.push('changes');
   if(rule.artifacts)fields.push('artifacts');
   if(rule.coverage)fields.push('review');
   if(!exact(data,fields)||data.version!==1||
@@ -145,6 +147,10 @@ function inspectProof(rule,context,proof,proofRoot) {
     }
   }
   if(rule.coverage&&!checkReview(data.review,rule,validators))return fail('독립 반례 검토 누락·미확인 또는 허점 발견');
+  if(rule.changeReview){
+    const problem=require('./change-review').reviewProblem(data.changes,context.changes,proofRoot);
+    if(problem)return fail(problem);
+  }
   return inspectResults(rule,data.results);
 }
 

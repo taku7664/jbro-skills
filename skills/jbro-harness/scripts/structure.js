@@ -195,7 +195,8 @@ function summary(data,options={}) {
   const {focus='',offset=0,limit=20}=options;
   assert(typeof focus==='string'&&Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'범위·시작 위치·출력 수 확인 필요');
   const {extensions,dependencies,entries,workflows,edges,areas,problems,unresolved,scope,excluded,truncated,uncertain}=data;
-  const out={scope,excluded,truncated,uncertain,counts:{}};
+  const out={scope,excluded,truncated,uncertain,counts:{},
+    relations:require('./relations').report(data,{focus,offset,limit:Math.min(limit,5),changed:options.changed})};
   const match=s=>!focus||s?.startsWith(focus)||s===focus.replace(/\/$/,'');
   for(const [k,rows] of Object.entries({extensions,areas,dependencies,entries,workflows,problems,unresolved,edges})){
     const list=!focus||k==='extensions'?rows:rows.filter(r=>match(r.from||r.entry||r.directory||r.file)||match(r.to)||

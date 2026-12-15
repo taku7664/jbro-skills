@@ -23,7 +23,7 @@ function analyze(root) {
   const facts=[], gaps=[], candidates=[], links=[],sources=new Map();
   const excluded={private:0,links:0,nested:0,dependencies:0,generated:0,media:0,unreadable:0,limited:0};
   let bytes=0;
-  const texts=new Map(),anchors=new Map(),anchorsPending=[];
+  const texts=new Map(),anchors=new Map(),anchorsPending=[],resources=[];
   let visited=0;
   function visit(dir) {
     const entries = fs.readdirSync(path.join(root,dir),{withFileTypes:true});
@@ -81,8 +81,9 @@ function analyze(root) {
       fact.hasChecks=/검수|검증|테스트|verification|checks?/i.test(titles);
       for (const match of src.matchAll(/^#{1,4}\s+.*?\b(Opinion|Outcome|Remaining|What|Why|How)\b/gmi))
         candidates.push({path:name,line:line(match.index),heading:match[1],status:'적용 범위 확인 필요'});
-      for(const {target,line:at,anchor,imported} of [...references(src,name),...imports(src,name)]) {
+      for(const {target,line:at,anchor,imported} of [...references(src,name,true),...imports(src,name)]) {
         if(target.split('/').every(safePart)){
+          if(!/\.md$/i.test(target)){resources.push({from:name,to:target,line:at});continue;}
           if(target!==name||anchor) links.push({from:name,to:target,line:at,...(imported?{imported:true}:{})});
           if(anchor)anchorsPending.push({file:name,line:at,target,anchor});
         }else if(imported) gaps.push({path:name,line:at,reason:'외부 가져오기 확인 필요'});
@@ -102,6 +103,7 @@ function analyze(root) {
       conflicts.push({paths:[other,f.path],reason:'독립 본문 대조 필요'});
   }
   const topology=structure(facts,sources,excluded);
+  topology.relations=require('./relations').discover(facts,sources,texts,[...links,...resources],topology);
   return Object.defineProperty({root,facts,candidates,conflicts,gaps,links,structure:topology},'texts',{value:texts});
 }
 module.exports={analyze};
