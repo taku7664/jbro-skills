@@ -16,7 +16,8 @@ const needs={
   P3:'시작·단계·재개·재열람·고유량과 필수 정보 보존',
   P4:'입력·작업·산출물·검수·중단·복귀·다음 행동의 실제 경로',
   P5:'정상·결함·복구와 환경별 검사 누락·중복',
-  P6:'원본→소비자→결과→검사→차단과 역방향 누락'
+  P6:'원본→소비자→결과→검사→차단과 역방향 누락',
+  P7:'프로젝트별 필요 근거·강제 시점·AI 호출 없이 위반을 차단한 증거·우회 경로'
 };
 function version(){
   return hash(JSON.stringify(fs.readdirSync(__dirname).filter(f=>f.endsWith('.js')).sort()
@@ -53,9 +54,11 @@ function audit(root,input={},complete=false){
   const actions=new Set(sets.actions.map(x=>x.file));
   const scripts=new Set(sets.scripts.map(x=>x.file));
   const byId={P1:[...docs,...code.filter(f=>scripts.has(f.path))],P2:docs,P3:docs,
-    P4:docs.filter(f=>actions.has(f.path)||f.kind==='entry'||f.path.endsWith('SKILL.md')),P5:files,P6:files};
+    P4:docs.filter(f=>actions.has(f.path)||f.kind==='entry'||f.path.endsWith('SKILL.md')),P5:files,P6:files,P7:files};
   const validator=version(),mode=cfg?'managed':'existing';
   const issues=[];
+  const enforcement=ids.includes('P7')?{git:require('./guard-scope').localGit(root),
+    next:'guard-plan',execution:'unverified'}:undefined;
   let tests;
   if(ids.includes('P5')){
     const {mentions,unknown,matches,limited}=require('./overlap').testOverlap(data,sets);
@@ -69,12 +72,12 @@ function audit(root,input={},complete=false){
   const matrix=items.filter(p=>ids.includes(p.id)).map(({id,text})=>{
     const inputs=byId[id].map(f=>[f.path,f.revision]);
     const digest=hash(JSON.stringify([root,mode,validator,intent,focus,id,text,needs[id],inputs,
-      id==='P3'?readPaths:undefined,cfg,data.structure.excluded,sets.excluded]));
+      id==='P3'?readPaths:id==='P7'?enforcement:undefined,cfg,data.structure.excluded,sets.excluded]));
     const targets=inputs.map(x=>x[0]);
     return {id,text,need:needs[id],digest,count:inputs.length,targets:complete?targets:page(targets),status:'unreviewed'};
   });
   return {intent,mode,source,stop:stops[intent],writable:false,validator,focus,issues,counts,offset,limit,
     exclusions:data.structure.excluded,matrix,...Object.fromEntries(Object.entries(sets).map(([k,v])=>[k,page(v)])),
-    diagnostics,projection,tests,relations,status:'unverified'};
+    diagnostics,projection,tests,relations,enforcement,status:'unverified'};
 }
 module.exports={audit};

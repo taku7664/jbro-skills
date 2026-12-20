@@ -44,7 +44,7 @@ function fixture(t,dir='../skills/jbro-harness') {
   const save=()=>fs.writeFileSync(path.join(plan,'checks.json'),JSON.stringify(spec));
   save();
   const revision='build-1';
-  const verify=completed=>run(['verify-goal',root,plan],{revision,completed});
+  const verify=completed=>run(['verify-plan',root,plan],{revision,completed});
   function submit(rows=observations(),patch={}) {
     const first=verify(),fingerprint=first.stages[0].fingerprint;
     const review={probe:'Repeat the first row in place of the second',observed:checker(['a','a']),outcome:'clear'};
@@ -53,7 +53,7 @@ function fixture(t,dir='../skills/jbro-harness') {
     return {records:{fingerprint,proof:{file:'result.json',hash:hash(raw)}}};
   }
   const cli=(completed,status)=>{
-    const r=spawnSync(process.execPath,[require.resolve(dir+'/scripts/project.js'),'verify-goal',root,plan],
+    const r=spawnSync(process.execPath,[require.resolve(dir+'/scripts/project.js'),'verify-plan',root,plan],
       {input:JSON.stringify({revision,completed}),encoding:'utf8'});
     assert.equal(r.status,status,r.stderr||r.stdout);
     return JSON.parse(r.stdout);

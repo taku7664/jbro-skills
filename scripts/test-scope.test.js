@@ -46,7 +46,8 @@ test('E05 independent recorder observes question, docs, code, final once per own
   for(const [input,expected] of [
     [plan([],[]),[]],[plan(['docs','deps'],['node docs.js && node deps.js']),['docs','deps']],
     [plan(['desktop'],['node desktop.js']),['desktop']],
-    [plan(['docs','deps','desktop','full'],['node docs.js','node deps.js','node desktop.js','node full.js'],{intent:'acceptance'}),['docs','deps','desktop','full']]
+    [plan(['docs','deps','desktop','full'],['node docs.js','node deps.js','node desktop.js','node full.js'],
+      {intent:'acceptance',scope:'full',wholeSuite:{reason:'fixture requires every entry',approval:'fixture owner'}}),['docs','deps','desktop','full']]
   ]){
     const result=call('test-scope',input),record=[];
     a.equal(result.status,'planned');
@@ -63,10 +64,10 @@ test('E05 independent recorder observes question, docs, code, final once per own
   a.deepEqual(call('test-scope',input).blocked.map(r=>r.id),['deps']);
 });
 test('PC and CI split, overlapping glob, skipped on both, receipts and invalidation',t=>{
-  const {call,write}=lab(t,{'ui.test.js':'// browser','unit.test.js':'// portable'});
+  const {call,write}=lab(t,{'ui.test.js':'// browser','unit.test.js':'// portable','other.test.js':'// unrelated'});
   const owner=(id,environment)=>({id,environment,command:'node --test '+id+'.test.js'});
   const pc=owner('ui','pc'),ci=owner('unit','ci');
-  const input=plan([],[pc.command],{intent:'targeted',required:[pc,ci]});
+  const input=plan([],[pc.command],{intent:'targeted',timing:'pr-now',required:[pc,ci]});
   input.lanes.push({environment:'ci',commands:[ci.command]});
   const normal=call('test-scope',input);
   a.equal(normal.status,'planned');
@@ -87,5 +88,5 @@ test('PC and CI split, overlapping glob, skipped on both, receipts and invalidat
   write('unit.test.js','// new version');
   a.equal(call('test-scope',input).issues[0].reason,'stale-result');
   input.required.push(owner('unit','pc'));
-  a.throws(()=>call('test-scope',input),/근거 누락/);
+  a.throws(()=>call('test-scope',input),/환경 중복/);
 });

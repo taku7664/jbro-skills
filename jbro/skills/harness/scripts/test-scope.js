@@ -4,15 +4,18 @@
 const path=require('node:path').posix;
 const {assert}=require('./design');
 const {hash,safePart}=require('./files');
+const {timingFor,checkRange,split}=require('./test-timing');
 const name=s=>typeof s==='string'&&/^[\w.-]{1,100}$/.test(s);
 const label=s=>typeof s==='string'&&s.trim().length>0&&s.length<500&&!/[\0\r\n]/.test(s);
 const key=(id,env)=>JSON.stringify([id,env]);
 
 function planTests(data,policy,inspect){
-  const {intent,revision,required,lanes,observed}=policy||{};
-  assert(['question','targeted','acceptance'].includes(intent)&&label(revision)&&Array.isArray(required)&&
+  const {intent,revision,lanes,observed}=policy||{};
+  assert(['question','targeted','acceptance'].includes(intent)&&label(revision)&&Array.isArray(policy.required)&&
     Array.isArray(lanes),'검사 목적·버전·필수 검사·환경 확인 필요');
-  assert((intent==='question')===(required.length===0),'질문은 시험 0건, 검수는 독립 대상 목록 필요');
+  const context=timingFor(policy),{timing,required}=context;
+  assert(intent==='question'?required.length===0:context.none||required.length>0,'질문은 시험 0건, 검수는 독립 대상 목록 필요');
+  assert(!policy.scope||['targeted','full'].includes(policy.scope),'검사 범위 확인 필요');
   const issues=[],commands=new Map(),owners=new Map(),seen=new Set(),calls=[],inputs=new Map();
   const names=data.fileIndex||new Map(data.facts.map(f=>[f.path,f]));
   const add=(reason,details={})=>issues.push({reason,...details});
@@ -21,7 +24,7 @@ function planTests(data,policy,inspect){
     const k=key(r.id,r.environment);
     assert(!seen.has(k),'같은 환경의 필수 검사 중복');
     seen.add(k);
-    if(owners.has(r.id))assert(label(r.repeatReason),'여러 환경에서 같은 시험이 필요한 근거 누락');
+    assert(!owners.has(r.id),'동일 검사의 환경 중복 · 한 곳만 선택하세요.');
     if(commands.has(r.command))assert(commands.get(r.command)===r.id,'동일 실행 단위에 서로 다른 검사 ID');
     commands.set(r.command,r.id);
     owners.set(r.id,r.environment);
@@ -37,7 +40,7 @@ function planTests(data,policy,inspect){
     const pkg=path.join(base,'package.json');
     const unknown=()=>add('unresolved-command',{environment:env});
     let scripts;
-    function leaf(command,file,nested){
+    function leaf(command,file,nested,wide=false){
       const fact=names.get(file);
       if(!fact?.revision){unknown();return;}
       inputs.set(file,fact.revision);
@@ -45,7 +48,7 @@ function planTests(data,policy,inspect){
       const id=commands.get(command);
       if(!id){add('extra-test',{environment:env,file});return;}
       if(!seen.has(key(id,env)))add('wrong-environment',{id,environment:env});
-      calls.push({id,environment:env,file,via:nested,group});
+      calls.push({id,environment:env,file,via:nested,group,...(wide?{wide:true}:{})});
     }
     function expand(line,nested=[]){
       if(++steps>10000||nested.length>=32){if(steps<=10001)unknown();return;}
@@ -77,7 +80,7 @@ function planTests(data,policy,inspect){
       if(run[1]!=='node --test')return unknown();
       const matches=[...names.keys()].filter(f=>path.matchesGlob(f,file)).sort();
       if(!matches.length)return unknown();
-      for(const f of matches)leaf(command(f),f,nested);
+      for(const f of matches)leaf(command(f),f,nested,/^(?:\*\*\/)?\*\./.test(file));
     }
     let group=0;
     for(const line of lane.commands){group++;expand(line);}
@@ -103,7 +106,15 @@ function planTests(data,policy,inspect){
   }
   for(const {id,environment} of required)
     if(!visited.has(key(id,environment)))add('missing-test',{id,environment});
-  const digest=hash(JSON.stringify([intent,revision,required,lanes,[...inputs]]));
+  const scope=inspect?'discovery':checkRange(policy,context,names.keys(),calls,add);
+  const digest=hash(JSON.stringify([intent,revision,required,lanes,[...inputs],scope,policy.wholeSuite]));
+  const units=new Map();
+  for(const c of calls){
+    const k=key(c.id,c.environment),r=required.find(r=>key(r.id,r.environment)===k);
+    c.unitDigest=hash(JSON.stringify([revision,r,inputs.get(c.file),c.afterSuccess,c.via,
+      c.via.length?[...inputs].filter(([f])=>f.endsWith('package.json')):[]]));
+    units.set(k,c.unitDigest);
+  }
   const results=new Map(),pending=[];
   if(observed!==undefined){
     assert(Array.isArray(observed),'실행 근거 목록 확인 필요');
@@ -115,7 +126,8 @@ function planTests(data,policy,inspect){
       const {id,environment}=row,k=key(id,environment);
       if(results.has(k))add('duplicate-result',{id,environment});
       results.set(k,row);
-      if(row.revision!==revision||row.digest!==digest)add('stale-result',{id,environment});
+      if(row.revision!==revision||(row.unitDigest!==undefined?row.unitDigest!==units.get(k):row.digest!==digest))
+        add('stale-result',{id,environment});
       if(row.status!=='passed'||!label(row.evidence))add('unproven-test',{id,environment});
     }
     for(const {id,environment} of required)
@@ -128,10 +140,10 @@ function planTests(data,policy,inspect){
     if(previous&&previous.status!=='passed'||blocked.has(key(c.afterSuccess,c.environment)))
       blocked.add(key(c.id,c.environment));
   }
-  return {intent,digest,calls,issues,pending,skips,executed:false,
+  return {intent,timing,scope,digest,calls,issues,pending,skips,executed:false,
     blocked:remaining.filter(c=>blocked.has(key(c.id,c.environment))),
     status:issues.length?'failed':observed===undefined?'planned':pending.length?'pending':'accounted',
     // A receipt records the host's claim. Only verify checks the referenced artifacts.
-    schedule:issues.length?[]:calls.filter(c=>!results.has(key(c.id,c.environment)))};
+    ...split(context,issues.length?[]:remaining.filter(c=>!blocked.has(key(c.id,c.environment))))};
 }
 module.exports={planTests};

@@ -50,7 +50,7 @@ function outcome(command,result){
   let conclusion='observation';
   if(command==='accept')conclusion=result.findings?'reviewed-with-findings':'reviewed';
   if(command==='propose'||command==='preview')conclusion='proposal-only';
-  if(command==='verify'||command==='verify-goal')conclusion='scoped-verification';
+  if(command==='verify'||command==='verify-plan')conclusion='scoped-verification';
   if(command==='apply'||command==='refactor')conclusion=result.measurement?.status||'applied';
   if(failed)conclusion=result.measurement?.status||'incomplete';
   return {scope,conclusion,fullDiagnosis:command==='accept'&&result.full===true};

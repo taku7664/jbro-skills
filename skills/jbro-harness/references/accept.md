@@ -4,7 +4,7 @@
 
 1. [진단](audit.md)의 각 원칙에 대해 아래 구조의 JSON 한 개를 만듭니다. `targets`에는 해당 행의 모든 페이지에서 직접 대조한 대상만 적습니다. `digest`는 해당 원칙의 입력과 검증기 지문입니다.
 2. `node scripts/project.js accept ROOT PROOF_DIR`에 같은 진단 입력과 `"review":[{"id":"P1","file":"p1.json","hash":"실제 파일 SHA-256"}]` 형태로 모든 행을 전달합니다. 지문이 바뀐 원칙과 의존 결과만 다시 확인합니다.
-3. `outcome.fullDiagnosis`는 전체 기록의 일치 여부입니다. 도구는 관찰의 진실성까지 판정하지 못합니다. 근거 원문과 반례를 대조해야 합니다. 문제 발견도 진단 결과입니다. `check`는 자동 점검, `verify`와 `verify-goal`은 지정 경로와 목표에 한정합니다.
+3. `outcome.fullDiagnosis`는 전체 기록의 일치 여부입니다. 도구는 관찰의 진실성까지 판정하지 못합니다. 근거 원문과 반례를 대조해야 합니다. 문제 발견도 진단 결과입니다. `check`는 자동 점검, `verify`와 `verify-plan`은 지정 경로와 목표에 한정합니다.
 
 ```json
 {

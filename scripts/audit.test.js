@@ -3,7 +3,7 @@ const {test}=require('node:test'),a=require('node:assert/strict');
 const {lab,sha}=require('./harness-lab');
 const {fixture}=require('./project-fixture');
 const {parse,principles,render}=require('../skills/jbro-harness/scripts/principles');
-const ids=['P1','P2','P3','P4','P5','P6'];
+const ids=['P1','P2','P3','P4','P5','P6','P7'];
 const names=['ink','paper','wire','water','feed','export','canvas','_shared'];
 function sample(t){
   const files={};
@@ -18,7 +18,8 @@ test('B01 B02 independent ordinals, rendered section, duplicate replaced and res
   a.deepEqual(parse(text).map(i=>i.id),ids);
   const old='keep\n#'+text+'\nkeep-tail\n';
   a.equal(render(old,text),old);
-  a.throws(()=>parse(text.replace('\n3.','\n2.')),/여섯 ID/);
+  a.throws(()=>parse(text.replace('\n3.','\n2.')),/원칙 ID/);
+  a.throws(()=>parse(text.split('\n7.')[0]),/원칙 ID/);
   a.deepEqual(parse(text).map(i=>i.id),ids);
 });
 test('C01 C02 eight independent folders and five stops before and after installation',t=>{
@@ -74,7 +75,7 @@ test('D01 D02 E01 E02 responsibility, source, size and concrete completion cues'
   write('steps/demo.md','# 완료');
   a.deepEqual(scan(),initial);
 });
-test('F01 F03 full denominator, six missing records, exclusions and dependency recheck',t=>{
+test('F01 F03 full denominator, missing records, exclusions and dependency recheck',t=>{
   const {call,proof,write}=sample(t);
   const base=call('audit',{limit:100});
   const record=(p,patch={})=>{
@@ -86,7 +87,7 @@ test('F01 F03 full denominator, six missing records, exclusions and dependency r
   const refs=base.matrix.map(p=>record(p));
   const accept=(review=refs)=>call('accept',{review,limit:1},proof);
   const ok=accept();
-  a.equal(ok.full,true);a.equal(ok.findings,6);a.equal(ok.outcome.conclusion,'reviewed-with-findings');
+  a.equal(ok.full,true);a.equal(ok.findings,7);a.equal(ok.outcome.conclusion,'reviewed-with-findings');
   for(const id of ids){
     const r=accept(refs.filter(x=>x.id!==id));
     a.deepEqual(r.errors,[{id,reason:'missing-principle'}]);
@@ -102,6 +103,6 @@ test('F01 F03 full denominator, six missing records, exclusions and dependency r
   }
   write('P2.json','{}',proof);a.equal(accept().errors[0].reason,'proof-changed');record(base.matrix[1]);
   write('_shared/scripts/run.js','// changed');
-  a.deepEqual(accept().errors.map(x=>x.id),['P1','P5','P6']);
+  a.deepEqual(accept().errors.map(x=>x.id),['P1','P5','P6','P7']);
   write('_shared/scripts/run.js','// test');a.deepEqual(accept(),ok);
 });

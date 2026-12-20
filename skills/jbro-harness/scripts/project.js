@@ -19,7 +19,7 @@ function context({environment,cwd,conditions,revision,failed,completed,invalidat
 function run(args,input={}) {
   const result=dispatch(args,input);
   // simulate is a prediction. Its CLI and the in-process route API share an exact JSON contract.
-  if(['accept','audit','check','propose','refactor','apply','preview','verify','verify-goal','test-scope'].includes(args[0]))
+  if(['accept','audit','check','propose','refactor','apply','preview','verify','verify-plan','test-scope'].includes(args[0]))
     result.outcome=require('./decision').outcome(args[0],result);
   return result;
 }
@@ -27,6 +27,10 @@ function dispatch([cmd,dir,...args],input) {
   if(cmd==='principles')return require('./principles').principles();
   const root=projectRoot(dir);
   switch(cmd) {
+    case 'guard-plan':return require('./guard-plan').plan(root,input).report;
+    case 'guard-review':return require('./guard-review').review(root,input,args[0],args[1]);
+    case 'guard-apply':return require('./guard-store').install(root,input,args[0],args[1],args[2]);
+    case 'guard-restore':return require('./guard-store').restore(root,...args);
     case 'audit':return require('./audit').audit(root,input);
     case 'accept':return require('./decision').accept(root,input,args[0]);
     case 'test-scope':return require('./test-scope').planTests(analyze(root),input);
@@ -57,9 +61,9 @@ function dispatch([cmd,dir,...args],input) {
     }
     case 'apply': return apply(root,input,args[0],args[1]);
     case 'restore': return restore(root,...args);
-    case 'verify-goal':
-      if(!args[0]||args.length>3)throw Error('verify-goal ROOT PLAN_DIR [PROOF_DIR [BEFORE]]');
-      return require('./goal').verifyGoal(root,args[0],args[1],input,args[2]);
+    case 'verify-plan':
+      if(!args[0]||args.length>3)throw Error('verify-plan ROOT PLAN_DIR [PROOF_DIR [BEFORE]]');
+      return require('./plan').verifyPlan(root,args[0],args[1],input,args[2]);
     case 'verify':
     case 'simulate': {
       if(args.length>2)throw Error('근거 폴더와 변경 전 사본을 확인하세요.');
@@ -99,13 +103,13 @@ function dispatch([cmd,dir,...args],input) {
     }
     case 'consent': return consent(root,...args);
     case 'observe': return observe(root,args[0],input);
-    default: throw Error('principles, audit, accept, test-scope, analyze, structure, relations, changes, propose, refactor, preview, simulate, verify, verify-goal, check, apply, restore, consent, observe, improve 중 선택하세요.');
+    default: throw Error('guard-plan, guard-review, guard-apply, guard-restore, principles, audit, accept, test-scope, analyze, structure, relations, changes, propose, refactor, preview, simulate, verify, verify-plan, check, apply, restore, consent, observe, improve 중 선택하세요.');
   }
 }
 if(require.main===module) {
   try {
     const args=process.argv.slice(2);
-    const skip=['principles','analyze','consent','restore'].includes(args[0]) || (['audit','propose','check','improve','structure','relations','changes'].includes(args[0])&&process.stdin.isTTY);
+    const skip=['principles','analyze','consent','restore','guard-restore'].includes(args[0]) || (['guard-plan','audit','propose','check','improve','structure','relations','changes'].includes(args[0])&&process.stdin.isTTY);
     const text=skip?'':fs.readFileSync(0,'utf8').trim();
     const result=run(args,text?JSON.parse(text):{});
     console.log(JSON.stringify(result,null,2));
