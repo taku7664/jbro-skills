@@ -2,12 +2,13 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const source='references/principles.md';
+const count=7;
 function parse(text){
   const lines=text?.replace(/\r\n/g,'\n').trim().split('\n')||[];
   const items=lines.slice(2);
-  if(lines[0]!=='# 하네스 설계 철학'||lines[1]!==''||items.length!==6||
+  if(lines[0]!=='# 하네스 설계 철학'||lines[1]!==''||items.length!==count||
     items.some((s,i)=>!s.startsWith((i+1)+'. **')||!s.match(/\*\*.+?\*\* .+/))||
-    new Set(items.map(s=>s.split('**')[1])).size!==6)throw Error('설계 철학의 원문과 여섯 ID 확인 필요');
+    new Set(items.map(s=>s.split('**')[1])).size!==count)throw Error('설계 철학의 원문과 원칙 ID 확인 필요');
   return items.map((line,i)=>({id:'P'+(i+1),text:line.slice(3)}));
 }
 function principles(){

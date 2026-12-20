@@ -152,7 +152,7 @@ test('CLI 검증은 읽기 전용이며 증거 없이 경로만 맞을 때 실�
   }
 });
 
-test('GOAL에서 결함 발견 시 해당 단계와 의존 결과만 다시 열고 별도 실기 검수는 분리한다',t=>{
+test('PLAN에서 결함 발견 시 해당 단계와 의존 결과만 다시 열고 별도 실기 검수는 분리한다',t=>{
   const {out,input,submit,call}=setup(t);
   const spec={version:1,id:'ui',phases:[
     {id:'theme',dependsOn:[],evidence:policy()},
@@ -162,24 +162,24 @@ test('GOAL에서 결함 발견 시 해당 단계와 의존 결과만 다시 열�
   const save=()=>fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify(spec));
   save();
   const completed={};
-  const goal=(more={})=>call('verify-goal',{revision:input.revision,completed,...more},out);
-  const start=goal();
+  const checkPlan=(more={})=>call('verify-plan',{revision:input.revision,completed,...more},out);
+  const start=checkPlan();
   assert.deepEqual(start.ready,['theme','inventory']);
   for(const s of start.stages.filter(s=>s.status==='pending'))completed[s.id]=submit(s,observe(),start.route);
-  const middle=goal();
+  const middle=checkPlan();
   assert.deepEqual(middle.ready,['render']);
   completed.render=submit(middle.stages[1],observe(),start.route);
-  assert.ok(goal().verified);
-  const revoked=goal({invalidated:['theme']});
+  assert.ok(checkPlan().verified);
+  const revoked=checkPlan({invalidated:['theme']});
   assert.deepEqual(revoked.progress,{verified:1,required:3});
   assert.deepEqual(revoked.reopened,['theme','render']);
   assert.deepEqual(revoked.ready,['theme']);
   assert.deepEqual(revoked.stages[1].blockedBy,['theme']);
   assert.equal(revoked.stages[2].status,'verified');
   fs.writeFileSync(path.join(out,'theme.json'),'FAIL');
-  assert.deepEqual(goal().reopened,['theme','render']);
+  assert.deepEqual(checkPlan().reopened,['theme','render']);
   spec.phases[0].dependsOn=['render'];save();
-  assert.throws(()=>goal(),/선행 단계/);
+  assert.throws(()=>checkPlan(),/선행 단계/);
 });
 
 test('검사 대상별 분모와 실제 원본의 지문을 대조하고 빠진 검사 수를 숨기지 않는다',t=>{
@@ -195,7 +195,7 @@ test('검사 대상별 분모와 실제 원본의 지문을 대조하고 빠진 
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({version:1,id:'ui',phases:[{id:'draw',dependsOn:[],evidence:rule}]}));
   const media=Buffer.from([0,12,240,8]);
   const file=path.join(out,'view.png');fs.writeFileSync(file,media);
-  const verify=completed=>call('verify-goal',{revision:input.revision,completed},out);
+  const verify=completed=>call('verify-plan',{revision:input.revision,completed},out);
   const first=verify({});
   const save=rows=>({draw:submit(first.stages[0],rows,first.route,{artifacts:{'view.png':hash(media)}})});
   const partial=verify(save(observe())).stages[0].proof;

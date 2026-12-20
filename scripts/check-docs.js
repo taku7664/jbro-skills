@@ -4,10 +4,10 @@ const path = require('node:path').posix;
 const {execFileSync} = require('node:child_process');
 
 const routes = {
-  'jbro-plan': ['plan.md','handoff.md','acceptance.md','failure-modes.md'],
-  'jbro-goal': ['workflow.md','acceptance.md','mutation.md','coverage.md','templates/GOAL.md','templates/phase.md','templates/RESEARCH.md'],
+  'jbro-plan': ['principles.md','questions.md','plan.md','handoff.md','acceptance.md','failure-modes.md',
+    'workflow.md','phase-review.md','mutation.md','coverage.md','templates/PLAN.md','templates/phase.md','templates/RESEARCH.md'],
   'jbro-reference': ['research.md','compare.md','templates/compare.html'],
-  'jbro-harness': ['discover.md','structure.md','quality.md','propose.md','refactor.md','compose.md','simulate.md','requirements.md','coverage.md','blind-spots.md','evidence.md','goal.md','maintain.md','observe.md','scripts/project.js'],
+  'jbro-harness': ['discover.md','structure.md','quality.md','propose.md','refactor.md','compose.md','simulate.md','requirements.md','coverage.md','blind-spots.md','evidence.md','plan.md','maintain.md','observe.md','scripts/project.js'],
 };
 const detail = /--(?:body-file|apply|title|required|title-prefix|checklist)\b|(?:비밀값|민감정보|토큰|권한|방화벽|인증서)[^\n]*(?:한다|하라|말라|하세요|금지)[.。]?\s*$/im;
 const policy = /매개변수 바인딩|서버에서 요청별|키 폐기|무단 접근|인증서 검증|권한 확대|프롬프트 인젝션|HTML에 도달/;
@@ -15,7 +15,7 @@ const headings = ['# jbro-skills','## 설치','## 사용 예시','## 업데이�
 const internal = /(?:SKILL\.md|(?:references|templates|scripts)\/|(?<!Node)\.js\b|jbro-harness:(?:start|end)|^---$|^description:)/m;
 const links = s => [...s.matchAll(/\[[^\]\n]+\]\(([^)\s]+)\)/g)].map(m => m[1]);
 
-const {twinPath,claudeVersion}=require('./sync-skills');
+const {twinPath,claudeVersion,renderPlan,planSource}=require('./sync-skills');
 const distribution = p => p.startsWith('jbro/') ? 'jbro' : 'codex';
 
 function check(files, warnings = []) {
@@ -26,6 +26,9 @@ function check(files, warnings = []) {
     const generated=principles.render(readme,files.get('skills/jbro-harness/'+principles.source));
     if(readme!==generated)errors.push('README.md — 설계 철학 원문 불일치');
   } catch {errors.push('설계 철학 원문 또는 README 절 확인 필요');}
+  try{
+    if(readme!==renderPlan(readme,files.get(planSource)))errors.push('README.md — PLAN 설계 철학 원문 불일치');
+  }catch{errors.push('PLAN 설계 철학 원문 또는 README 절 확인 필요');}
   function expect(ok, p, msg) { if (!ok) errors.push(p + ' — ' + msg); }
   for (const p of ['README.md', 'CONTRIBUTING.md', 'docs/install.md', 'docs/troubleshooting.md',
     'docs/project.md', 'AGENTS.md', 'CLAUDE.md', '.github/pull_request_template.md', ...Object.keys(routes).flatMap(name =>
@@ -73,12 +76,14 @@ function check(files, warnings = []) {
       }
       const refs = links(body);
       if(['harness','jbro-harness'].includes(name))
-        for(const ref of [principles.source,'references/audit.md','references/test-scope.md'])
+        for(const ref of [principles.source,'references/audit.md','references/enforcement.md','references/test-scope.md'])
           expect(refs.includes(ref),p,'작업 경로 누락 '+ref);
       expect(refs.every(l => /^(references|templates|scripts)\/[\w.-]+$/.test(l)),p,'스킬 내부 자료만 연결');
       for (const f of routes[p.startsWith('jbro/') ? 'jbro-'+name : name] || [])
         expect(refs.includes(f.includes('/') ? f : 'references/'+f),p,'작업 경로 누락 '+f);
     }
+    if (/^(?:skills\/jbro-plan|jbro\/skills\/plan)\/references\/(?:handoff|plan|workflow|acceptance)\.md$/.test(p))
+      expect(links(s).includes('questions.md'),p,'질문 판단 경로 누락');
     for (const l of links(s)) {
       if (/^https:\/\//.test(l)) continue;
       const resolved = path.normalize(path.join(path.dirname(p),l.split('#')[0]));

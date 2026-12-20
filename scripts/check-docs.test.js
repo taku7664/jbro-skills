@@ -7,16 +7,26 @@ const skill = 'skills/jbro-harness/SKILL.md';
 
 test('작업 트리의 문서와 배포 패키지의 참조가 유효하다', () => assert.deepEqual(check(base), []));
 for (const [name, file, change, expected] of [
+  ['PLAN 원문 진입 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replace('principles.md','plan.md'),/작업 경로 누락/],
+  ['PLAN 질문 기준 진입 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replaceAll('questions.md','plan.md'),/작업 경로 누락 questions\.md/],
+  ...['handoff','plan','workflow','acceptance'].map(step => [
+    'PLAN '+step+' 질문 기준 우회','skills/jbro-plan/references/'+step+'.md',
+    s=>s.replaceAll('questions.md','principles.md'),/질문 판단 경로 누락/
+  ]),
+  ['PLAN 실행 문서 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replace('templates/PLAN.md','templates/phase.md'),/작업 경로 누락/],
+  ['PLAN 원칙 누락','skills/jbro-plan/references/principles.md',s=>s.replace(/^6\. .*$/m,''),/PLAN 설계 철학/],
+  ['PLAN 철학 본문 변경','README.md',s=>s.replace('목적부터 파악합니다','다른 원칙'),/PLAN 설계 철학 원문 불일치/],
+  ['PLAN 철학 중복','README.md',s=>s+'\n## PLAN 설계 철학\n',/PLAN 설계 철학/],
   ['계획의 실패 조건 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replaceAll('acceptance.md','plan.md'),/작업 경로 누락/],
-  ['목표의 결함 주입 경로 누락','skills/jbro-goal/SKILL.md',s=>s.replaceAll('mutation.md','workflow.md'),/작업 경로 누락/],
+  ['실행 계획의 결함 주입 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replaceAll('mutation.md','workflow.md'),/작업 경로 누락/],
   ['검수 근거 대조 경로 누락',skill,s=>s.replaceAll('evidence.md','simulate.md'),/작업 경로 누락/],
   ['계획의 반례 도출 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replace('failure-modes.md','plan.md'),/작업 경로 누락/],
-  ['목표의 요구사항 대조 경로 누락','skills/jbro-goal/SKILL.md',s=>s.replace('coverage.md','workflow.md'),/작업 경로 누락/],
-  ['독립 검토 경로 누락','skills/jbro-harness/SKILL.md',s=>s.replace('blind-spots.md','goal.md'),/작업 경로 누락/],
+  ['실행 계획의 요구사항 대조 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replace('coverage.md','workflow.md'),/작업 경로 누락/],
+  ['독립 검토 경로 누락','skills/jbro-harness/SKILL.md',s=>s.replace('blind-spots.md','plan.md'),/작업 경로 누락/],
   ['계획 스킬의 인계 누락','skills/jbro-plan/SKILL.md',s => s.replaceAll('handoff.md','plan.md'),/작업 경로 누락/],
-  ['목표 스킬에서 조사 기록 양식 연결 누락','skills/jbro-goal/SKILL.md',s => s.replaceAll('templates/RESEARCH.md','templates/GOAL.md'),/작업 경로 누락/],
-  ['Claude 조사 기록 양식의 차이','jbro/skills/goal/templates/RESEARCH.md',s => s+'추가',/내용 불일치/],
-  ['목표 양식 불일치','jbro/skills/goal/templates/phase.md',s => s+'추가',/내용 불일치/],
+  ['계획 스킬에서 조사 기록 양식 연결 누락','skills/jbro-plan/SKILL.md',s => s.replaceAll('templates/RESEARCH.md','templates/PLAN.md'),/작업 경로 누락/],
+  ['Claude 조사 기록 양식의 차이','jbro/skills/plan/templates/RESEARCH.md',s => s+'추가',/내용 불일치/],
+  ['실행 계획 양식 불일치','jbro/skills/plan/templates/phase.md',s => s+'추가',/내용 불일치/],
   ['비교 화면 불일치','jbro/skills/reference/templates/compare.html',s => s+'추가',/내용 불일치/],
   ['계획 스킬의 외부 참조','jbro/skills/plan/references/plan.md',s => s+'\n[외부](../../../../README.md)',/배포 경계/],
   ['README에 내부 실행법', 'README.md', s => s+'\nnode scripts/run.js', /내부 경로/],

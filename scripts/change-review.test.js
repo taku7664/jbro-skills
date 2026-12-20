@@ -119,10 +119,10 @@ test('삭제 전 관계를 남기고 새 파일과 삭제 파일을 함께 검�
   assert.ok(scope.targets.some(x=>x.target==='docs/format.md'));
 });
 
-test('GOAL 검증도 같은 검토 범위를 사용하고 근거를 빼면 완료를 철회한다',t=>{
+test('PLAN 검증도 같은 검토 범위를 사용하고 근거를 빼면 완료를 철회한다',t=>{
   const {state,base,save,rule,review,call,q,submit}=setup(t);
   save('checks.json',JSON.stringify({version:1,id:'release',phases:[{id:'code',dependsOn:[],evidence:rule}]}));
-  const verify=()=>call('verify-goal',q,state,state,base);
+  const verify=()=>call('verify-plan',q,state,state,base);
   const result=verify(),rows=review(result.stages[0].changes.targets);
   submit(result,rows);
   assert.equal(verify().verified,true);

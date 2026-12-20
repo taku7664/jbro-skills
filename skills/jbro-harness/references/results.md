@@ -5,7 +5,7 @@
 ```json
 {
   "version": 1,
-  "route": "goal/export",
+  "route": "plan/export",
   "stage": "records",
   "revision": "build-1",
   "fingerprint": "<실행 전 단계 지문>",
