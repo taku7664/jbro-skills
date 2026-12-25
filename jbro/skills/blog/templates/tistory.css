@@ -1,0 +1,97 @@
+/* jbro-blog:begin */
+.jbro-tags {
+  --tag-ink: var(--text-color, currentColor);
+  margin: 28px 0 20px;
+  padding: 16px 0 0;
+  border-top: 1px solid rgba(119,139,137,.32);
+  text-align: left;
+  font-size: 0;
+  line-height: 0;
+}
+.jbro-tags:not(:has(a, .jbro-tag)) { display: none; }
+.jbro-tags :is(a, .jbro-tag) {
+  display: inline-block;
+  vertical-align: top;
+  box-sizing: border-box;
+  max-width: calc(100% - 8px);
+  margin: 0 8px 8px 0;
+  padding: 6px 13px;
+  border: 1px solid rgba(48,139,128,.28);
+  border-radius: 999px;
+  background-color: rgba(55,144,130,.08);
+  color: var(--tag-ink);
+  color: color-mix(in srgb, var(--tag-ink) 68%, #259486);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.jbro-tags :is(a, .jbro-tag)::before {
+  content: "#";
+  margin-right: .28em;
+  font-weight: 700;
+  color: #28877c;
+}
+.jbro-tags a:is(:hover, :focus-visible) {
+  background-color: rgba(55,144,130,.17);
+  border-color: #378f82;
+}
+.jbro-tags a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.contents_style blockquote:is([data-ke-style="style1"], .jbro-quote) {
+  box-sizing: border-box;
+  margin: 1.5em 0 !important;
+  padding: 1em 1.25em !important;
+  border: 0 !important;
+  border-left: 6px solid #bc9253 !important;
+  border-radius: 0 14px 14px 0 !important;
+  background-image: none !important;
+  background-color: rgba(184,142,78,.09) !important;
+  text-align: left !important;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.contents_style blockquote:is([data-ke-style="style1"], .jbro-quote)::before,
+.contents_style blockquote:is([data-ke-style="style1"], .jbro-quote)::after { content: none !important; }
+/* Number at figure level so neighbouring captions share the same sequence. */
+.contents_style { counter-reset: jbro-image; }
+.contents_style figure.imageblock:has(> figcaption:not(:empty)):not(:has(> figcaption > br:only-child)) {
+  counter-increment: jbro-image;
+}
+.contents_style figure.imageblock:has(> figcaption:not(:empty)) img {
+  vertical-align: bottom !important;
+}
+.contents_style figure.imageblock > figcaption:not(:empty, :has(> br:only-child)) {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 21px;
+  margin: 9px 0 0 !important;
+  padding: 0 0 0 62px !important;
+  color: #576674 !important;
+  color: color-mix(in srgb, var(--text-color, currentColor) 73%, var(--theme-color-1, transparent)) !important;
+  font-size: 13px !important;
+  font-weight: 400;
+  line-height: 1.6 !important;
+  letter-spacing: -.01em;
+  text-align: left !important;
+  word-break: keep-all !important;
+  overflow-wrap: anywhere;
+}
+.contents_style figure.imageblock > figcaption:not(:empty, :has(> br:only-child), :has(.jbro-caption-label))::before {
+  content: "그림 " counter(jbro-image, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: #e1f0ed;
+  color: #21645d;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 21px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* jbro-blog:end */

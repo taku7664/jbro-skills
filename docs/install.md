@@ -4,7 +4,7 @@
 
 ## 로컬 스킬 연결
 
-`$name`에 `jbro-harness`, `jbro-plan`, `jbro-reference` 중 하나를 지정합니다. 두 환경에 연결하려면 `$client`를 바꿔 각각 실행하세요.
+`$name`에 `jbro-harness`, `jbro-plan`, `jbro-reference`, `jbro-blog` 중 하나를 지정합니다. 두 환경에 연결하려면 `$client`를 바꿔 각각 실행하세요.
 
 ```powershell
 $client = 'codex'  # 또는 'claude'
@@ -21,11 +21,11 @@ if (!(Test-Path -LiteralPath $dest)) { New-Item -ItemType Directory -Path $dest 
 New-Item -ItemType Junction -Path $link -Target $source -ErrorAction Stop
 ```
 
-새 세션에서 Codex는 `$jbro-harness`, Claude Code는 `/jbro-harness`를 사용합니다. 이미 연결된 경우 덮어쓰지 말고 기존 대상을 확인하세요.
+새 세션에서 Codex는 `$jbro-harness`, Claude Code는 `/jbro-harness`를 사용합니다. 블로그를 개별 연결했다면 각각 `$jbro-blog`와 `/jbro-blog`입니다. 이미 연결된 경우 덮어쓰지 말고 기존 대상을 확인하세요.
 
 ## Claude Code 플러그인
 
-개발본은 저장소 루트에서 `claude --plugin-dir ./jbro`로 시작합니다. 세 스킬을 `/jbro:harness`, `/jbro:plan`, `/jbro:reference`로 호출할 수 있습니다.
+개발본은 저장소 루트에서 `claude --plugin-dir ./jbro`로 시작합니다. 네 스킬을 `/jbro:harness`, `/jbro:plan`, `/jbro:reference`, `/jbro:blog`로 호출할 수 있습니다.
 
 통합 버전이 게시된 뒤에는 `/plugin marketplace add taku7664/jbro-skills`를 실행하고 `/plugin install jbro@jbro-skills`로 설치합니다. [경로 문제 해결](troubleshooting.md)
 
@@ -35,7 +35,7 @@ New-Item -ItemType Junction -Path $link -Target $source -ErrorAction Stop
 
 ```powershell
 $item = Get-Item -LiteralPath $link -Force -ErrorAction Stop
-if ($item.Name -notin @('jbro-harness','jbro-plan','jbro-reference') -or
+if ($item.Name -notin @('jbro-harness','jbro-plan','jbro-reference','jbro-blog') -or
     $item.LinkType -ne 'Junction' -or @($item.Target).Count -ne 1 -or
     @($item.Target)[0] -ne $source) { throw '연결 대상을 확인하세요.' }
 [System.IO.Directory]::Delete($item.FullName, $false)

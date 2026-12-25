@@ -9,7 +9,7 @@
 
 ## 배포와 검증
 
-1. 세 스킬의 원본은 `skills/jbro-이름`에 둡니다. `node scripts/sync-skills.js --write`로 Claude 배포 사본을 맞춥니다. `jbro/skills`에서는 폴더 이름과 스킬 이름에 붙은 `jbro-`를 뺍니다.
+1. 네 스킬의 원본은 `skills/jbro-이름`에 둡니다. `node scripts/sync-skills.js --write`로 Claude 배포 사본을 맞춥니다. `jbro/skills`에서는 폴더 이름과 스킬 이름에 붙은 `jbro-`를 뺍니다.
 2. `node scripts/check-docs.js --worktree`와 `node --test scripts/*.test.js`로 작업 트리를 검사합니다. 프로젝트 자체의 요청별 선택은 [프로젝트 사용 안내](docs/project.md)를 따릅니다.
 3. 배포할 변경을 스테이징했다면 `node scripts/check-docs.js`와 `node scripts/check-release.js`로 실제 인덱스를 확인합니다. 배포본 변경 시 Codex와 Claude 플러그인, 마켓플레이스의 `jbro` 항목의 버전을 함께 올립니다.
 

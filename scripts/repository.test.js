@@ -10,8 +10,8 @@ const root = fs.realpathSync(path.join(__dirname, '..'));
 test('이 저장소의 규칙과 도구는 프로젝트 스킬 배포본에 포함하지 않는다', () => {
   const folders = dir => fs.readdirSync(path.join(root,dir),{withFileTypes:true})
     .filter(item => item.isDirectory()).map(item => item.name).sort();
-  assert.deepEqual(folders('skills'),['jbro-harness','jbro-plan','jbro-reference']);
-  assert.deepEqual(folders('jbro/skills'),['harness','plan','reference']);
+  assert.deepEqual(folders('skills'),['jbro-blog','jbro-harness','jbro-plan','jbro-reference']);
+  assert.deepEqual(folders('jbro/skills'),['blog','harness','plan','reference']);
   assert.equal(fs.existsSync(path.join(root,'claude/.claude-plugin/plugin.json')),false);
   assert.equal(require('../plugin.json').name,'jbro-skills');
   assert.equal(require('../.claude-plugin/marketplace.json').name,'jbro-skills');

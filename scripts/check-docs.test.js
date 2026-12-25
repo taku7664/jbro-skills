@@ -7,6 +7,9 @@ const skill = 'skills/jbro-harness/SKILL.md';
 
 test('작업 트리의 문서와 배포 패키지의 참조가 유효하다', () => assert.deepEqual(check(base), []));
 for (const [name, file, change, expected] of [
+  ['블로그 검수 진입 누락','skills/jbro-blog/SKILL.md',s=>s.replace('review.md','seo.md'),/작업 경로 누락 review/],
+  ['블로그 비교 양식 사본 불일치','jbro/skills/blog/templates/components.html',s=>s+'변경',/내용 불일치/],
+  ['블로그 스킨 스타일 사본 불일치','jbro/skills/blog/templates/tistory.css',s=>s+'변경',/내용 불일치/],
   ['PLAN 원문 진입 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replace('principles.md','plan.md'),/작업 경로 누락/],
   ['PLAN 질문 기준 진입 경로 누락','skills/jbro-plan/SKILL.md',s=>s.replaceAll('questions.md','plan.md'),/작업 경로 누락 questions\.md/],
   ...['handoff','plan','workflow','acceptance'].map(step => [

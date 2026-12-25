@@ -1,7 +1,7 @@
 {
   "name": "jbro",
-  "version": "0.14.0",
-  "description": "프로젝트 하네스 구축, 실행 계획 수립, 자료 조사를 위한 스킬 세 개",
+  "version": "0.15.0",
+  "description": "프로젝트 하네스 구축, 실행 계획 수립, 자료 조사와 블로그 글 작성을 위한 스킬 네 개",
   "author": {
     "name": "PPAK_JU"
   },

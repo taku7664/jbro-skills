@@ -34,7 +34,7 @@ function sync(apply) {
     for(const item of fs.readdirSync(path.join(src,name),{withFileTypes:true})) {
       const rel=path.join(name,item.name);
       if(item.isDirectory()) {visit(rel);continue;}
-      if(!item.isFile() || !/\.(md|js|json|html)$/.test(rel)) throw Error('배포 대상 확인: '+rel);
+      if(!item.isFile() || !/\.(md|js|json|html|css)$/.test(rel)) throw Error('배포 대상 확인: '+rel);
       const source='skills/'+rel.split(path.sep).join('/');
       if(!/^skills\/jbro-[a-z0-9-]+\//.test(source)) throw Error('스킬 이름 확인: '+source);
       const file=path.join(root,twinPath(source));

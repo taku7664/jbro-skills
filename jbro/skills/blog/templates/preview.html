@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+:root {color-scheme:light dark;--paper:#fff;--ink:#202b38;--accent:#136d64;--line:#dae4e2}
+@media(prefers-color-scheme:dark){:root{--paper:#161e24;--ink:#ecf1f5;--accent:#79d3c4;--line:#3f5557}}
+*{box-sizing:border-box}
+body{margin:auto;background:var(--paper);color:var(--ink);font:17px/1.82 system-ui,"Malgun Gothic",sans-serif}
+main{max-width:760px;margin:auto;padding:clamp(24px,6vw,72px) clamp(18px,4vw,32px);word-break:keep-all;overflow-wrap:anywhere}
+header{border-bottom:1px solid var(--line);margin-bottom:2em;padding-bottom:1.5em}
+h1{font-size:clamp(1.65rem,4vw,2.35rem);letter-spacing:-.045em;line-height:1.36;margin:0}
+a{color:var(--accent);text-underline-offset:4px}
+code{font-family:Consolas,monospace}
+{{skin}}
+</style>
+</head>
+<body><main><header><h1>{{title}}</h1></header>
+{{content}}
+{{tags}}
+</main></body>
+</html>

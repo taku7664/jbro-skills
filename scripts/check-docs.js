@@ -4,6 +4,8 @@ const path = require('node:path').posix;
 const {execFileSync} = require('node:child_process');
 
 const routes = {
+  'jbro-blog': ['principles.md','workflow.md','topics.md','research.md','article-types.md','writing-style.md',
+    'visuals.md','html.md','tistory.md','seo.md','review.md','delivery.md','scripts/blog.js'],
   'jbro-plan': ['principles.md','questions.md','plan.md','handoff.md','acceptance.md','failure-modes.md',
     'workflow.md','phase-review.md','mutation.md','coverage.md','templates/PLAN.md','templates/phase.md','templates/RESEARCH.md'],
   'jbro-reference': ['research.md','compare.md','templates/compare.html'],
@@ -106,7 +108,7 @@ function check(files, warnings = []) {
 
 const pathsToCheck = ['.github/pull_request_template.md','.github/ISSUE_TEMPLATE','README.md','CONTRIBUTING.md',
   'AGENTS.md','CLAUDE.md','.jbro-harness','docs','skills','jbro/skills'];
-const relevant = p => /\.(md|js|html|json|yml)$/.test(p);
+const relevant = p => /\.(md|js|html|css|json|yml)$/.test(p);
 
 function workspace() {
   const fs = require('node:fs');
