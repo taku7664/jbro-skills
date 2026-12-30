@@ -1,11 +1,13 @@
 'use strict';
 
-// 구조도의 자리를 정한다. 쓰는 쪽이 위, 쓰이는 쪽이 아래다. 화살표의 길은 화면에서 상자를 재고 나서 정한다.
+// @file layout.js: 구조도의 자리를 정한다. 쓰는 쪽이 위, 쓰이는 쪽이 아래다. 화살표의 길은 화면에서 상자를 재고 나서 정한다
 const {arrowsOf,reduce,backwards,layersOf,reaches}=require('./graph');
 
 const WIDE=1500,HEAD=140,LETTER=192,NARROW=250,PER_LINE=4,MANY=150,BRIEF=6,CARD=205;
+// @func letters: 상자에 들어갈 이름의 글자 수. 너비를 나눌 때 쓴다
 const letters=module=>Math.max(60,module.names.reduce((sum,name)=>sum+name.length+3,0));
 
+// @func layout: 모듈마다 놓을 줄과 영역, 그릴 화살표를 정한다
 function layout(project){
   const planned=new Map(project.modules.map(one=>[one.id,one.groups.flatMap(group=>group.units)]));
   const modules=project.modules.map(one=>({...one,names:[...new Set([...project.units.filter(unit=>unit.module===one.id).map(unit=>unit.id),...planned.get(one.id)])]}));

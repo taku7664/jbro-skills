@@ -1,6 +1,8 @@
 'use strict';
 
-// 모듈 사이의 화살표. 코드에서 찾은 연결과 @uses에 적은 의도를 겹쳐 본다.
+// @file graph.js: 모듈 사이의 화살표를 다룬다
+
+// @func arrowsOf: 코드에서 찾은 연결과 `@uses`에 적은 의도를 겹쳐 본다.
 // ok 적은 대로 씀, planned 아직 안 만든 연결, idle 적었지만 아무도 안 씀, wrong 적지 않았는데 씀
 function arrowsOf(project){
   const {modules,units,links}=project,byId=new Map(modules.map(one=>[one.id,one])),home=new Map(units.map(one=>[one.id,one.module]));
@@ -19,6 +21,7 @@ function arrowsOf(project){
   return [...all.values()].sort((a,b)=>a.from+a.to<b.from+b.to?-1:1);
 }
 
+// @func reaches: 화살표를 따라가면 닿는지
 const reaches=(arrows,from,to)=>{
   const seen=new Set([from]),todo=[from];
   while(todo.length){
@@ -32,7 +35,7 @@ const reaches=(arrows,from,to)=>{
   return false;
 };
 
-// 다른 화살표로 이미 이어지는 것은 그리지 않는다. 하나씩 빼면서 보므로 순환이 있어도 길이 끊기지 않는다.
+// @func reduce: 다른 화살표로 이미 이어지는 것은 그리지 않는다. 하나씩 빼면서 보므로 순환이 있어도 길이 끊기지 않는다.
 function reduce(arrows){
   let kept=[...arrows];
   for(const arrow of arrows){
@@ -42,7 +45,7 @@ function reduce(arrows){
   return kept;
 }
 
-// 서로 물고 도는 모듈끼리 묶는다.
+// @func circles: 서로 물고 도는 모듈끼리 묶는다.
 function circles(ids,arrows){
   const left=new Set(ids),found=[];
   for(const id of ids){
@@ -54,7 +57,7 @@ function circles(ids,arrows){
   return found;
 }
 
-// 도는 모듈을 풀려면 끊어야 할 화살표. 이어진 클래스가 가장 적은 쪽을 거꾸로 가는 것으로 본다.
+// @func backwards: 도는 모듈을 풀려면 끊어야 할 화살표. 이어진 클래스가 가장 적은 쪽을 거꾸로 가는 것으로 본다.
 function backwards(ids,arrows){
   const found=[],weight=one=>Math.max(1,one.pairs?.length||0);
   for(const group of circles(ids,arrows)){
@@ -81,7 +84,7 @@ function backwards(ids,arrows){
   return found;
 }
 
-// 가장 긴 길로 높이를 정한다. 쓰는 쪽이 위, 쓰이는 쪽이 아래다. 도는 화살표를 뺀 뒤에 부른다.
+// @func layersOf: 가장 긴 길로 높이를 정한다. 쓰는 쪽이 위, 쓰이는 쪽이 아래다. 도는 화살표를 뺀 뒤에 부른다.
 function layersOf(ids,arrows){
   const height=new Map(),here=new Set(ids);
   const visit=id=>{
