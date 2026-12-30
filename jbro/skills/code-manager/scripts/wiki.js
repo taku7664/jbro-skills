@@ -102,7 +102,7 @@ function render(project,problems=[]){
   };
   const count=unit=>Object.keys(WORDS).map(kind=>[WORDS[kind],unit.members.filter(one=>one.kind===kind&&!isInside(one)).length]).filter(([,n])=>n).map(([words,n])=>`${words} ${n}`).join(', ');
   const modulePage=module=>`<article class="page ${tone.get(module.id)||''}" data-key="m/${esc(module.id)}" data-title="${esc(module.title)}" hidden><p class="crumb">${link('','구조도')}${module.area?' / '+esc(module.area):''}</p>
-<h1>${esc(module.title)}<code>${esc(module.id)}</code>${module.planned?'<em>만드는 중</em>':''}</h1><p class="lead">${esc(module.does)}. <span>${esc(module.avoids)}.</span></p><p class="about">${tell(module.about)}</p><p class="facts"><code>${esc(module.folder)}/</code></p>
+<h1>${esc(module.title)}<code>${esc(module.id)}</code>${module.planned?'<em>만드는 중</em>':''}</h1><p class="lead">${module.does?esc(module.does)+'.':'하는 일이 적혀 있지 않다.'} <span>${module.avoids?esc(module.avoids)+'.':''}</span></p><p class="about">${tell(module.about)}</p><p class="facts"><code>${esc(module.folder)}/</code></p>
 <div class="ties"><section><h2>이 모듈을 쓰는 곳</h2>${ties(module.id,false)}</section><section><h2>이 모듈이 쓰는 것</h2>${ties(module.id,true)}</section></div>${groupsOf(module).map(({title,units:list})=>`<h2>${esc(title||'클래스')}</h2><ul class="classes">${list.map(unit=>unit.planned
     ?`<li class="planned"><code>${esc(unit.id)}</code><div><p>아직 만들지 않았다</p></div><span class="counts"></span></li>`
     :`<li>${link('c/'+unit.id,`<code>${esc(unit.id)}</code>`)}<div><strong>${tell(unit.purpose,unit)}</strong><p>${tell(unit.about,unit)}</p></div><span class="counts">${count(unit)}<br>${unit.lines}줄</span></li>`).join('')}</ul>`).join('')}</article>`;

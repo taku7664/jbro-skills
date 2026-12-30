@@ -20,11 +20,13 @@ const OLD=['language','insideVariables','showSource'],LIMIT={files:20000,bytes:2
 const hash=text=>createHash('sha256').update(text).digest('hex');
 
 // @func settings: 프로젝트 폴더의 설정을 읽는다. 없거나 틀렸으면 멈춘다
-function settings(root){
-  const file=path.join(root,SETTINGS);
-  if(!fs.existsSync(file))throw Error(`${SETTINGS}이 없습니다. 프로젝트 폴더가 맞는지 보고, 처음이면 init으로 시작하세요.`);
-  let given;
-  try{given=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));}
+// @param roots: 설정 파일이 없는 작은 폴더에서 대신 쓸 코드 폴더 목록
+function settings(root,roots=null){
+  const file=path.join(root,SETTINGS),hasFile=fs.existsSync(file);
+  if(!hasFile&&!roots)throw Error(`${SETTINGS}이 없습니다. 프로젝트 폴더가 맞는지 보고, 처음이면 init으로 시작하세요. 설정 없이 한 번만 보려면 --roots 코드폴더를 붙이세요.`);
+  if(hasFile&&roots)throw Error(`${SETTINGS}이 있으면 --roots를 쓰지 않습니다. 코드 폴더는 그 파일의 roots에 적으세요.`);
+  let given=roots&&{roots};
+  if(hasFile)try{given=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));}
   catch(error){throw Error(`${SETTINGS}을 읽지 못했습니다. ${error.message}`);}
   if(!given||typeof given!=='object'||Array.isArray(given))throw Error(`${SETTINGS}의 형식이 다릅니다.`);
   const old=Object.keys(given).filter(key=>OLD.includes(key));
@@ -92,8 +94,8 @@ function decode(data){
 // @func load: 프로젝트를 읽어 모듈, 클래스, 연결, 흐름을 담아 돌려준다. 규격에 어긋난 헤더는 problems에 모은다
 // @param extra: 폴더 설명이 아직 없지만 모듈로 볼 폴더. init이 지금 연결을 볼 때만 쓴다
 // @param fill: 헤더가 하나도 없는 파일에서 클래스를 대신 찾는 함수. init만 쓴다
-function load(dir,{config:given,extra=[],fill=null}={}){
-  const root=fs.realpathSync(path.resolve(dir)),config=given||settings(root),problems=[],stamps=[],{codes,modules:tellers,others}=list(root,config);
+function load(dir,{config:given,roots=null,extra=[],fill=null}={}){
+  const root=fs.realpathSync(path.resolve(dir)),config=given||settings(root,roots),problems=[],stamps=[],{codes,modules:tellers,others}=list(root,config);
   const text=file=>{
     try{
       const data=fs.readFileSync(path.join(root,file));
@@ -110,6 +112,9 @@ function load(dir,{config:given,extra=[],fill=null}={}){
   const modules=[],owners=new Map(),own=module=>{modules.push(module);owners.set(module.folder,module);};
   for(const file of tellers){const found=text(file);if(found!==null)own(moduleOf(file,found,problems));}
   extra.forEach(folder=>own(blank(folder)));
+  // 코드가 한 폴더에만 있으면 나눌 구조가 없다. 폴더 설명이 없어도 그 폴더를 모듈 하나로 본다.
+  const places=new Set(codes.map(one=>path.posix.dirname(one)));
+  if(!modules.length&&places.size===1)own({...blank([...places][0]),title:config.title});
   nameModules(modules);
   const ownerOf=file=>{
     for(let folder=path.posix.dirname(file);;folder=path.posix.dirname(folder)){

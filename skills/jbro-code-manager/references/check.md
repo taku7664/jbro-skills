@@ -43,7 +43,7 @@ node 스킬폴더/scripts/code-manager.js review 프로젝트 비교할커밋
 
 ## 설정
 
-프로젝트 폴더의 `code-manager.json`입니다. 모르는 항목이 있으면 멈춥니다.
+프로젝트 폴더의 `code-manager.json`입니다. 모르는 항목이 있으면 멈춥니다. 코드 파일이 몇 개뿐인 폴더면 이 파일을 만들지 않고 `check`와 `build`에 `--roots 코드폴더`를 붙여도 됩니다.
 
 | 항목 | 기본값 | 뜻 |
 | --- | --- | --- |

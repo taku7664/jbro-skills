@@ -1,6 +1,7 @@
 'use strict';
 
 // @file code-manager.js: 명령줄 입구. check, review, json은 아무 파일도 쓰지 않는다
+// 실행 예시: node code-manager.js check 프로젝트폴더
 const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
@@ -14,6 +15,7 @@ const HELP=`사용법: node code-manager.js 명령 프로젝트폴더 [옵션]
             --roots 폴더,폴더  --modules 폴더,폴더
   check     규격에 맞는지 본다. 어긋나면 종료 코드 1. --all 전부 보기, --json
   build     구조도와 위키를 만든다
+            설정 파일이 없는 작은 폴더면 check와 build에 --roots 폴더,폴더를 붙인다
   baseline  지금 있는 문제를 적어 두고 새로 생긴 것만 잡는다. --write를 붙이면 저장한다
   review    코드는 바뀌었는데 설명이 그대로인 곳을 찾는다. 뒤에 비교할 커밋을 적는다
   json      읽은 내용을 공통 형식으로 내보낸다`;
@@ -44,8 +46,10 @@ function scope({languages,others}){
   return lines.join('\n');
 }
 
+const rootsOf=given=>given.roots?given.roots.split(',').map(one=>one.trim()).filter(Boolean):null;
+
 function runCheck(root,given){
-  const project=load(root),problems=check(project),{fresh,old,gone}=split(problems,readBaseline(project.root)),seen=coverage(project);
+  const project=load(root,{roots:rootsOf(given)}),problems=check(project),{fresh,old,gone}=split(problems,readBaseline(project.root)),seen=coverage(project);
   if(given.json){console.log(JSON.stringify({ok:!fresh.length,problems:fresh,known:old.length,solved:gone,unresolved:project.unresolved,...seen},null,1));return fresh.length?1:0;}
   const say=fresh.length?console.error:console.log,facts=[`모듈 ${project.modules.length}개`,`클래스와 파일 ${project.units.length}개`];
   if(fresh.length)say(show(fresh,given.all));
@@ -63,8 +67,8 @@ function runCheck(root,given){
   return fresh.length?1:0;
 }
 
-function runBuild(root){
-  const project=load(root),problems=check({...project,config:{...project.config,keepOutput:false}}),{fresh}=split(problems,readBaseline(project.root));
+function runBuild(root,given){
+  const project=load(root,{roots:rootsOf(given)}),problems=check({...project,config:{...project.config,keepOutput:false}}),{fresh}=split(problems,readBaseline(project.root));
   const page=require('./wiki').render(project,fresh),file=writable(project.root,project.config.output);
   if(fs.existsSync(file)&&!/<meta name="made-from"/.test(fs.readFileSync(file,'utf8')))throw Error(`다른 파일이 있어서 덮어쓰지 않았습니다. ${project.config.output}`);
   fs.mkdirSync(path.dirname(file),{recursive:true});
@@ -116,7 +120,7 @@ function main(args){
   const given=options(args),[command,root]=given._;
   if(!command||!root){console.error(HELP);return 2;}
   if(command==='check')return runCheck(root,given);
-  if(command==='build')return runBuild(root);
+  if(command==='build')return runBuild(root,given);
   if(command==='baseline')return runBaseline(root,given);
   if(command==='review')return runReview(root,given);
   if(command==='json'){console.log(JSON.stringify(portable(load(root)),null,1));return 0;}

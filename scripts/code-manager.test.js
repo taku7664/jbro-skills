@@ -363,6 +363,27 @@ test('저장소에 넣기로 한 위키가 코드보다 오래되면 실패한�
   assert.match(run('check', root).stderr, /위키가 코드보다 오래됐다/);
 });
 
+test('코드가 한 폴더에만 있으면 폴더 설명이 없어도 되고, 두 폴더가 되면 둘 다 요구한다', t => {
+  const one = {'code-manager.json':JSON.stringify({title:'동네 책방', roots:['src']}), 'src/cart.py':'# @class Cart: 책을 담는다\nclass Cart:\n    pass\n', 'src/__init__.py':''};
+  const root = shop(t, one);
+  assert.deepEqual(codes(root), []);
+  assert.match(page(root), /<h1>동네 책방<code>src<\/code><\/h1><p class="lead">하는 일이 적혀 있지 않다\./);
+  assert.deepEqual(load(shop(t, {...one, 'src/log/diary.py':'# @file diary.py: 적는다\n'})).problems.map(one => one.file).sort(), ['src', 'src/log']);
+});
+
+test('설정 파일이 없는 작은 폴더는 --roots로 바로 검사하고, 설정이 있으면 같이 쓰지 않는다', t => {
+  const good = {'tools/cart.py':'# @file cart.py: 담은 책을 센다\n# @func add: 한 권 더한다\ndef add():\n    pass\n'};
+  const root = shop(t, good), bad = shop(t, {'tools/cart.py':good['tools/cart.py'].replace(/.*@func.*\n/, '')});
+  assert.equal(run('check', root).status, 2);
+  assert.equal(run('check', root, '--roots', 'tools').status, 0);
+  assert.match(run('check', bad, '--roots', 'tools').stderr, /cart\.py:2 헤더가 없는 함수: add/);
+  assert.equal(run('check', path.join(root, 'tools'), '--roots', '.').status, 0);
+  assert.equal(run('check', path.join(bad, 'tools'), '--roots', '.').status, 1);
+  assert.equal(run('build', root, '--roots', 'tools').status, 0);
+  assert.equal(run('check', root, '--roots', '../').status, 2);
+  assert.equal(run('check', shop(t, {...good, 'code-manager.json':'{"roots":["tools"]}'}), '--roots', 'tools').status, 2);
+});
+
 test('init은 보여 주기만 하고 --write일 때 지금 연결로 틀을 만든다', t => {
   // 헤더가 아직 하나도 없는 프로젝트에서도 파일끼리의 연결을 찾는다.
   const bareOf = files => Object.fromEntries(Object.entries(files).filter(([name]) => !/_module|code-manager|GUIDE/.test(name)).map(([name, text]) => [name, text.split('\n').filter(line => !/^\s*(?:#|\/\/\/?) @/.test(line)).join('\n')]));
