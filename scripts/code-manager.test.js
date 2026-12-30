@@ -377,6 +377,12 @@ test('init은 보여 주기만 하고 --write일 때 지금 연결로 틀을 만
     assert.match(run('init', root, '--write').stdout, /만들 것이 없다/);
     assert.deepEqual(state(root), after);
   }
+  const blank = shop(t, {'src/__init__.py':'\n','src/pay/__init__.py':'','src/pay/cart.py':'class Cart:\n    pass\n'});
+  assert.equal(run('init', blank, '--write').status, 0);
+  assert.deepEqual(['src/_module.md','src/pay/_module.md'].map(one => fs.existsSync(path.join(blank, one))), [false, true], '빈 파일만 있는 폴더에는 틀을 만들지 않는다');
+  fs.rmSync(path.join(blank, 'src/pay/_module.md'));
+  assert.deepEqual(load(blank).problems.filter(one => one.code === 'module').map(one => one.file), ['src/pay'], '빈 파일만 있는 폴더에는 설명도 요구하지 않는다');
+  assert.equal(run('--help').status, 0);
   const empty = shop(t, {'README.md':'책방'});
   assert.equal(run('init', empty, '--write', '--modules', 'Shop/Pay,Shop/Stock').status, 0);
   assert.match(fs.readFileSync(path.join(empty, 'Shop/Pay/_module.md'), 'utf8'), /@planned/);

@@ -57,12 +57,13 @@ function cutAt(text,isCut){
 }
 
 // @func readBranches: #if는 첫 갈래만 남긴다. 두 갈래를 다 읽으면 괄호 짝이 안 맞는다. #if 0이면 다음 갈래를 읽는다
-function readBranches(code){
-  const stack=[],skipped=[],rows=code.split('\n');
+// @param text: 주석까지 있는 원래 글. 여러 줄 매크로의 줄 끝 \가 주석 안에 있을 수 있다
+function readBranches(code,text=code){
+  const stack=[],skipped=[],rows=code.split('\n'),raw=text.split('\n');
   let isGoing=false;
   const left=rows.map((row,at)=>{
     const isRest=isGoing,hit=!isRest&&row.match(/^\s*#\s*(\w+)/);
-    isGoing=!!(isRest||hit)&&/\\\s*$/.test(row);
+    isGoing=!!(isRest||hit)&&/\\\s*$/.test(raw[at]);
     if(hit){
       const last=stack.at(-1),isDead=/^\s*#\s*(?:el)?if\s+(?:false|0)\s*$/.test(row);
       if(/^if/.test(hit[1]))stack.push({isOff:isDead,isDone:!isDead});

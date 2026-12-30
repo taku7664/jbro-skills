@@ -139,7 +139,7 @@ function check(project,{checkers=checkerOf}={}){
   const arrows=arrowsOf(project);
   for(const arrow of arrows){
     const module=modules.find(one=>one.id===arrow.from);
-    if(arrow.state==='idle')add('idle',arrow.from+'>'+arrow.to,module,`${arrow.from}의 @uses에 적었지만 아무도 안 쓰는 모듈: ${arrow.to}`,'지운다. 아직 만드는 중이면 @planned를 적는다');
+    if(arrow.state==='idle')add('idle',arrow.from+'>'+arrow.to,module,`${arrow.from}의 @uses에 적었지만 아무도 안 쓰는 모듈: ${arrow.to}`,'헤더를 안 단 클래스로 가는 연결은 안 보이니 헤더부터 단다. 그래도 안 쓰면 지운다. 아직 만드는 중이면 @planned를 적는다');
     if(arrow.state==='wrong')for(const pair of arrow.pairs){
       const unit=byId.get(pair.from),one=unit.members.find(item=>pair.at.includes(item.name));
       add('uses',pair.from+'>'+pair.to,one||unit,

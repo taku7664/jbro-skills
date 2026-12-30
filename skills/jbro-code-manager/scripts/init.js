@@ -29,7 +29,7 @@ function init(dir,given){
   const here={...config,roots:config.roots.filter(one=>fs.existsSync(path.join(root,one)))};
   const {codes,modules:tellers}=here.roots.length?list(root,here):{codes:[],modules:[]};
   const told=tellers.map(one=>path.posix.dirname(one)),covered=folder=>told.some(one=>one==='.'||folder===one||folder.startsWith(one+'/'));
-  const folders=modules.length?modules.filter(one=>!told.includes(one)):[...new Set(codes.map(one=>path.posix.dirname(one)))].filter(one=>!covered(one));
+  const folders=modules.length?modules.filter(one=>!told.includes(one)):[...new Set(codes.filter(one=>/\S/.test(fs.readFileSync(path.join(root,one),'latin1'))).map(one=>path.posix.dirname(one)))].filter(one=>!covered(one));
   const uses=new Map();
   if(folders.length&&codes.length){
     const project=load(root,{config:here,extra:folders,fill}),home=new Map(project.modules.map(one=>[one.id,one.folder]));

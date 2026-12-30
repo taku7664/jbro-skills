@@ -1,6 +1,7 @@
 'use strict';
 
 // @file script.js: 자바스크립트와 타입스크립트에서 다른 파일이 가져다 쓰는 선언과 그 멤버를 찾는다
+// 하지 않는 일: 형식이 맞는지, 불러온 이름이 있는지는 보지 않는다. 타입스크립트 컴파일러가 한다.
 const {linesOf,pairsOf,mustClose,holdPlace,cutAt}=require('./shared');
 
 const NAME='[\\p{L}_$][\\p{L}\\p{N}_$]*',WORD=new RegExp(NAME,'uy'),IS_NAME=new RegExp(`^${NAME}$`,'u');

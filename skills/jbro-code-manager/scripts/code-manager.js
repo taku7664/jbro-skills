@@ -112,6 +112,7 @@ function runReview(root,given){
 
 // @func main: 명령 하나를 실행하고 종료 코드를 돌려준다. 0은 통과, 1은 고칠 것 있음, 2는 검사하지 못함이다
 function main(args){
+  if(['--help','-h','help'].includes(args[0])){console.log(HELP);return 0;}
   const given=options(args),[command,root]=given._;
   if(!command||!root){console.error(HELP);return 2;}
   if(command==='check')return runCheck(root,given);

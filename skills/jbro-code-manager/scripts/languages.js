@@ -7,6 +7,7 @@ const path=require('node:path');
 const SLASH={line:['//'],block:[['/*','*/']]},HASH={line:['#'],block:[]};
 // 문자열 기호. m은 여러 줄, r은 역슬래시도 그냥 글자, c는 글자 하나짜리다.
 const PLAIN=[['"','"'],["'","'"]],TRIPLE=[['"""','"""','m'],["'''","'''",'m'],...PLAIN],GO=[['"','"'],["'","'"],['`','`','mr']];
+// @var LANGUAGES: 언어마다 확장자, 주석과 문자열 기호, 읽는 방법
 // scope는 헤더의 주인을 찾는 방법이다. 적지 않으면 클래스보다 안쪽에 들여 쓴 것만 그 클래스의 것이다.
 // script는 파일이 곧 클래스인 언어, flat은 클래스 밖에 함수를 따로 적는 언어다.
 const LANGUAGES=[

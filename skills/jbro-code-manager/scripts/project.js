@@ -121,7 +121,7 @@ function load(dir,{config:given,extra=[],fill=null}={}){
   for(const file of codes){
     const module=ownerOf(file),lang=languageOf(file,config.extensions),found=text(file);
     if(found===null||lang.skipText?.test(found.slice(0,2000)))continue;
-    if(!module){const folder=path.posix.dirname(file);lost.set(folder,(lost.get(folder)||0)+1);}
+    if(!module&&/\S/.test(found)){const folder=path.posix.dirname(file);lost.set(folder,(lost.get(folder)||0)+1);}
     const read=headers.read(file,found.replace(/^\uFEFF/,' '),lang);
     if(fill&&!read.units.length&&read.hasCode)read.units=fill(file,read,lang);
     reads.set(file,{...read,text:found,lang,module:module?module.id:''});

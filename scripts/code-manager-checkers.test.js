@@ -2,7 +2,9 @@
 
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
+const {spawnSync} = require('node:child_process');
 const {godot, csharp, mixed, lines, shop} = require('./code-manager-fixture');
 const tool = path.join(__dirname, '../skills/jbro-code-manager/scripts');
 const {load, portable} = require(tool + '/project');
@@ -156,4 +158,48 @@ test('C#의 #if는 첫 갈래를 읽고 안 읽은 갈래를 알린다', t => {
 test('괄호나 따옴표가 안 맞는 C# 파일은 못 읽었다고 알린다', () => {
   for (const text of ['class A {', 'class A { void B( { } }', 'class A { string b = "c; }', 'class A { string b = @"c; }', 'class A { int }', '/* a', 'class A { string b = """\n c'])
     assert.throws(() => found('a.cs', text), undefined, text);
+});
+
+const CPP = {
+  'code-manager.json':JSON.stringify({roots:['src']}),
+  'src/_module.md':lines('@module 가게: 판다','하지 않는 일: 만들지 않는다'),
+  'src/till.h':lines('/// @file till.h: 계산대와 줄','#pragma once','#include "book.h"','#define SHOP_API(type) \\','  /* 내보낸다 \\','   */ type','','namespace shop {','','/// @class Way: 방향','enum class Way : int { Left, Right = 1\'000 };','','/// @class Point: 자리','typedef struct {','  /// @var x: 가로','  int /* 가로 */ x;','} Point, *PointPtr;','','/// @class Row<T>: 한 줄','template <typename T, int N = (3 > 2)>','class SHOP_EXPORT Row final : public Base<T>, private Other {',' public:','  /// @var size: 크기','  static constexpr int size = N < 2 ? 1 : 2;','  /// @func at: 하나 꺼낸다','  const T& at(int i) const noexcept { return all_[i]; }',' private:','  T all_[N];','};','','/// @class Till: 계산대','class Till abstract : public Desk {','  int count_ = 0;','  void add();','public:','  explicit Till(int room) : room{room}, count_(1) { add(); }','  ~Till() override;','  Till& operator=(const Till&) = delete;','  bool operator==(const Till& a) const { return room == a.room; }','  explicit operator bool() const;','  void draw() const override;','  friend void peek(Till&);','','  /// @var room: 칸 수','  int room;','  /// @var done: 끝나면 부른다','  void (*done)(int change) = nullptr;','  /// @var left: 왼쪽','  std::map<std::string, std::vector<int>> left,','      /// @var right: 오른쪽','      right;','  /// @func pay: 받는다','  [[nodiscard]] virtual auto pay(const Book& book, int given = 1) -> std::vector<int> = 0;','  /// @func shut: 닫는다','  template <class F> SHOP_API(void) shut(F&& f);','protected:','  /// @func open: 연다','  static void open() {}','};','','/// @var limit: 한도','extern const char* limit;','/// @func sell: 판다','inline int sell(int n) { struct Local { int no; }; return n; }','','namespace detail { void inner(); }','namespace { int secret; }','class Later;','}  // namespace shop'),
+  'src/till.cpp':lines('// @file till.cpp: 계산대 구현','#include "till.h"','','namespace shop {','static int helper(int a) { return a < 3 ? 1 : 2; }','void Till::add() { count_++; }','const char* limit = R"x(class Fake { "})x";','}'),
+};
+
+test('C++ 헤더 파일에서 헤더를 하나씩 지우면 그 이름으로 걸린다', t => {
+  assert.equal(dropEach(t, CPP, /\.(?:h|cpp)$/), 16);
+});
+
+test('C++의 private, 물려받은 것, .cpp 안의 것은 헤더가 없어도 된다', () => {
+  assert.deepEqual(found('a.h', ...CPP['src/till.h'].split('\n')), ['!class Way','!class Point','!var Point.x','class PointPtr','!class Row','!var Row.size','!func Row.at','var Row.all_','!class Till','var Till.count_','func Till.add','func Till.operator=','func Till.operator==','func Till.operator bool','func Till.draw','!var Till.room','!var Till.done','!var Till.left','!var Till.right','!func Till.pay','!func Till.shut','!func Till.open','!var limit','!func sell','func inner','var secret']);
+  assert.deepEqual(found('a.cpp', ...CPP['src/till.cpp'].split('\n')), ['func helper','func Till.add','var limit']);
+  assert.deepEqual(found('a.h', 'SHOP_BEGIN', '', '', 'typedef enum { A = X(1), B } way_t;', 'struct Q { Q_OBJECT public: UPROPERTY(Edit) int a; union { int b; float c; }; struct { int d; } e; signals: void f(); };', 'UCLASS(Blueprint)', 'class SHOP_API AShop : public AActor { GENERATED_BODY() void g(); };', 'using h = int;', 'typedef int (*i)(int);', 'extern "C" { int j(void); }'),
+    ['!class way_t','!class Q','!var Q.a','!var Q.b','!var Q.c','!var Q.d','!var Q.e','!event Q.f','!class AShop','func AShop.g','class h','class i','!func j']);
+});
+
+test('C++에서 이름 앞뒤에 매크로나 속성이 붙어도 이름을 맞게 읽는다', () => {
+  const text = ['typedef struct a { int b; } __attr_packed __attr_aligned(4) c_t;', 'struct { int d; } e, *f;', 'typedef c_t row, *row_ptr;', 'struct G { int h; } PACKED g;', 'struct { int i; } const j = {1};', 'API_EXTERN own engine_t* engine_new(void);', 'DECLARE(store)', 'API_EXTERN own store_t* store_new(engine_t*);',
+    'struct W { BOOL (*cb)(int); HRESULT (STD_CALL *go)(int a); void (*x)(void); BOOL ok; };', 'typedef bool (Filter)(int*);', 'typedef MY_BOOL (*Cmp)(int);', 'struct Weak MY_FINAL : Base { int k; };', 'struct Slot MY_ALIGNED { int m; };', 'class API_X Till final : Base { public: int n; };', 'struct API_X ROW { int o; };', 'struct POINT Q_DECL_FINAL { int p; };', 'struct __packed RAW { int q; };', 'struct Box { ptr_t(char) r; Box(int) noexcept; ptr_t(int) s[2], t; void u(int) NOTHROW; };'];
+  assert.deepEqual(found('a.h', ...text), ['!class c_t','!var c_t.b','class a','var d','!var e','!var f','class row','class row_ptr','!class G','!var G.h','!var g','var i','!var j','!func engine_new','!func store_new',
+    '!class W','!var W.cb','!var W.go','!var W.x','!var W.ok','class Filter','class Cmp','!class Weak','!var Weak.k','!class Slot','!var Slot.m','!class Till','!var Till.n','!class ROW','!var ROW.o','!class POINT','!var POINT.p','!class RAW','!var RAW.q','!class Box','!var Box.r','!var Box.s','!var Box.t','!func Box.u']);
+});
+
+test('C++의 #if는 첫 갈래를 읽고 안 읽은 갈래를 알린다', t => {
+  const root = shop(t, {...CPP, 'src/way.h':lines('// @file way.h: 갈래','#if defined(A) && \\','    defined(B)','// @func a: 하나','void a(int x) {','#else','void b() {','#endif','}','#if 0','void c() {','#elif X','// @func d: 둘','void d() {}','#endif')}), project = load(root);
+  assert.deepEqual(codes(root), []);
+  assert.deepEqual(coverage(project).skipped, [{file:'src/way.h', line:6, why:'#else 갈래'}]);
+  assert.match(spawnSync(process.execPath, [path.join(tool, 'code-manager.js'), 'check', root, '--all'], {encoding:'utf8'}).stdout, /읽지 않은 곳: src\/way\.h:6 #else 갈래/);
+});
+
+test('괄호나 따옴표가 안 맞는 C++ 파일은 못 읽었다고 알린다', () => {
+  for (const text of ['class A {', 'void a( { }', 'const char* a = "b;', '/* a', 'const char* a = R"x(b)";', 'template <class T class A {};', 'int a'])
+    assert.throws(() => found('a.h', text), undefined, text);
+});
+
+test('이 도구의 코드도 자기 검사를 통과한다', t => {
+  const files = fs.readdirSync(tool, {recursive:true}).filter(one => /\.(?:js|md)$/.test(one));
+  const root = shop(t, {'code-manager.json':JSON.stringify({title:'code-manager', roots:['scripts']}), ...Object.fromEntries(files.map(one => ['scripts/' + one.replace(/\\/g, '/'), fs.readFileSync(path.join(tool, one), 'utf8')]))});
+  assert.deepEqual(codes(root), []);
+  assert.ok(load(root).units.length > 15);
 });

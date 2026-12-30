@@ -5,6 +5,7 @@
 const {split}=require('./languages');
 const {squeeze,bare,last,avoidsOf}=require('./words');
 
+// @var KINDS: 코드 파일에 적을 수 있는 헤더. @module은 폴더 설명에만 적어서 없다
 const KINDS=new Set(['file','class','func','var','event']);
 // 비슷하게 잘못 적기 쉬운 말
 const ALIKE={function:'func',fn:'func',method:'func',api:'func',def:'func',const:'var',constant:'var',variable:'var',property:'var',prop:'var',field:'var',member:'var',attribute:'var',
@@ -90,6 +91,16 @@ function headOf(code,plain,name,lang){
   return {code:code.slice(from,at),plain:squeeze(plain.slice(from,at)).replace(/\s*(?:=|=>|:)$/,'')};
 }
 
+// typedef struct { … } Cart; 처럼 이름이 묶음 뒤에 있을 때 그 이름
+function nameAfter(code,at){
+  let depth=0;
+  for(at=code.indexOf('{',at);at>=0&&at<code.length;at++){
+    if(code[at]==='{')depth++;
+    else if(code[at]==='}'&&!--depth)return ' '+code.slice(at+1,code.indexOf(';',at)+1||code.length).replace(/;$/,'').trim();
+  }
+  return '';
+}
+
 // @func nameIn: 그 이름이 코드에 낱말로 나오는지 보는 함수를 만든다
 function nameIn(name){
   const word=last(name);
@@ -120,7 +131,9 @@ function read(file,text,lang){
     run.heads.forEach((head,n)=>{
       const {kind,line,indent}=head,isUnit=kind==='class'||kind==='file';
       const span={file,from:from+1,to:Math.max(from,to),code:n===run.heads.length-1?body:'',member:null};
-      const found=headOf(body,words,head.name,lang),isThere=nameIn(head.name)(found.code);
+      const found=headOf(body,words,head.name,lang);
+      if(lang.id==='cpp'&&/^typedef\b/.test(found.code)&&!nameIn(head.name)(found.code)){const named=nameAfter(code,starts[from]??code.length);found.code+=named;found.plain+=named;}
+      const isThere=nameIn(head.name)(found.code);
       if(isUnit){
         const [rest,avoids]=avoidsOf(head.lines.join('\n').trim()),[purpose='',...about]=rest.split(/\n\s*\n/);
         const outer=kind==='class'?inside(indent):null,isInner=!!outer&&outer.kind==='class'&&!head.isNameOnly;

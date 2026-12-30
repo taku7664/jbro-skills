@@ -1,9 +1,11 @@
 'use strict';
 
 // @file index.js: 언어마다 있는 검사기를 고른다. 검사기는 밖에서 쓰는 선언에 헤더가 빠졌는지만 본다
+// @var CHECKERS: 언어 이름마다 검사기를 불러오는 함수. 쓸 때만 불러온다
 const CHECKERS={
   gdscript:()=>require('./gdscript'),
   csharp:()=>require('./csharp'),
+  cpp:()=>require('./cpp'),
   python:()=>require('./python'),
   javascript:()=>require('./script'),
   typescript:()=>require('./script'),
