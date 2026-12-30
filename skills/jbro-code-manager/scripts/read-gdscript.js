@@ -181,6 +181,8 @@ function settle(units,{keepInside}){
   for(const unit of units)visit(unit.members,root(unit.extends));
 }
 
+// 씬 안 노드를 부르는 표기(%이름, $가지/이름). 같은 이름의 클래스를 쓴다는 뜻이 아니다.
+const NODE_PATH=/[%$][\p{L}_][\p{L}\p{N}_]*(?:\/%?[\p{L}\p{N}_]+)*/gu;
 // 코드에 나온 이름으로 누가 누구를 쓰는지 찾는다. class_name은 프로젝트에서 하나뿐이라 이름만으로 정해진다.
 function connect(units,{fileText}){
   const byName=new Map(units.filter(unit=>unit.named).map(unit=>[unit.name,unit])),byFile=new Map(units.map(unit=>[unit.file,unit]));
@@ -193,7 +195,7 @@ function connect(units,{fileText}){
     if(unit.baseLine)add(byName.get(unit.extends)||byFile.get(unit.extends.replace(/^["']res:\/\/|["']$/g,'')),'extends');
     for(const member of unit.members){
       const seen=new Set();
-      for(const word of member.code.matchAll(/(?<![\p{L}\p{N}_.])[\p{L}_][\p{L}\p{N}_]*/gu))if(byName.has(word[0]))seen.add(byName.get(word[0]));
+      for(const word of member.code.replace(NODE_PATH,' ').matchAll(/(?<![\p{L}\p{N}_.])[\p{L}_][\p{L}\p{N}_]*/gu))if(byName.has(word[0]))seen.add(byName.get(word[0]));
       for(const path of member.source.matchAll(/["']res:\/\/([^"'\n]+\.gd)["']/g))if(byFile.has(path[1]))seen.add(byFile.get(path[1]));
       for(const other of seen)add(other,member.name);
     }

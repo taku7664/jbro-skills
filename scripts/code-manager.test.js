@@ -85,6 +85,12 @@ test('class_name이 없는 파일은 같은 이름의 함수나 변수와 잇지
   assert.deepEqual(from('game/pay/till.gd', text => text + '\n\n## 줄.\nconst Row = preload("res://game/log/diary_row.gd")\n'), ['Till']);
 });
 
+test('씬 안 노드를 부르는 이름은 같은 이름의 클래스와 잇지 않는다', t => {
+  const from = line => load(shop(t, godot, {'game/stock/book.gd':text => text + `\n\n## 줄.\nfunc row() -> void:\n\t${line}\n`})).links.filter(one => one.from === 'Book' && one.to === 'Diary').length;
+  for (const line of ['%Diary.show()', '$Diary.show()', '$Rows/Diary.show()', 'show(%Rows/Diary)']) assert.equal(from(line), 0, line);
+  assert.equal(from('Diary.new()'), 1);
+});
+
 test('C#에서 규격을 어기면 그 자리를 하나씩 짚는다', t => {
   const till = 'Shop/Pay/Till.cs', shelf = 'Shop/Stock/Shelf.cs';
   const cases = [
