@@ -4,6 +4,8 @@ const path = require('node:path').posix;
 const {execFileSync} = require('node:child_process');
 
 const routes = {
+  'jbro-idea': ['principles.md','questions.md','routing.md','exploration.md','development.md',
+    'evaluation.md','feedback.md','handoff.md'],
   'jbro-blog': ['principles.md','workflow.md','topics.md','research.md','article-types.md','writing-style.md',
     'visuals.md','html.md','tistory.md','seo.md','review.md','delivery.md','scripts/blog.js'],
   'jbro-plan': ['principles.md','questions.md','plan.md','handoff.md','acceptance.md','failure-modes.md',
