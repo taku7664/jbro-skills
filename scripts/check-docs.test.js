@@ -9,6 +9,8 @@ test('작업 트리의 문서와 배포 패키지의 참조가 유효하다', ()
 for (const [name, file, change, expected] of [
   ['게임 발상 상황 선택 누락','skills/jbro-idea/SKILL.md',s=>s.replace('routing.md','questions.md'),/작업 경로 누락 routing/],
   ['게임 발상 후속 대화 누락','jbro/skills/idea/SKILL.md',s=>s.replace('feedback.md','handoff.md'),/작업 경로 누락 feedback/],
+  ['구조도 자동 연결 경로 누락','skills/jbro-codemap/SKILL.md',s=>s.replace('enforce.md','check.md'),/작업 경로 누락 enforce/],
+  ['구조도 화면 사본 불일치','jbro/skills/codemap/templates/page.js',s=>s+'//',/내용 불일치/],
   ['발상 기법 사본 불일치','jbro/skills/idea/references/methods/inversion.md',s=>s+'추가',/내용 불일치/],
   ['블로그 검수 진입 누락','skills/jbro-blog/SKILL.md',s=>s.replace('review.md','seo.md'),/작업 경로 누락 review/],
   ['블로그 비교 양식 사본 불일치','jbro/skills/blog/templates/components.html',s=>s+'변경',/내용 불일치/],
