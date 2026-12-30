@@ -93,6 +93,12 @@ test('자바스크립트의 안 내보낸 것과 안쪽 것은 헤더가 없어�
   assert.deepEqual(found('a.js', '(function () { function a() {} })();', 'if (x) { var b = 1; }', 'foo(function c() {});', 'x = function d() {};'), []);
 });
 
+test('타입스크립트에서 private으로 선언하고 함수 안에서 채운 것은 헤더가 없어도 된다', () => {
+  assert.deepEqual(found('a.ts', 'export class A {', '  private a: number;', '  constructor(private b: number) { this.a = 1; this.b = 2; this.c = 3; }', '}').filter(one => !/constructor/.test(one)),
+    ['!class A', 'var A.a', 'var A.b', '!var A.c']);
+  assert.deepEqual(found('b.ts', 'export class A {', '  fill() { this.a = 1; this.b = 2; }', '  private a: number;', '  b: number;', '}'), ['!class A', '!func A.fill', 'var A.a', '!var A.b']);
+});
+
 test('자바스크립트의 헷갈리는 글에서도 선언을 놓치거나 지어내지 않는다', () => {
   assert.deepEqual(found('a.ts', 'export const {a, b: {c}, ...d} = e, [f, , g = 1] = h;', "const i = /[\"'`/]/, j = `${k ? `}` : '{'}`", 'export { i as l }', 'export const m = n < 1 || o > 2, p = 3', 'export let q: Map<string, number>, r', 'export const s = (', '  t', ') => {}', 'export const u = v', '  ? 1', '  : 2', "const w = x === 'y'", 'export const z = 1'),
     ['!var a','!var c','!var d','!var f','!var g','!var i','var j','!var m','!var p','!var q','!var r','!func s','!var u','var w','!var z']);

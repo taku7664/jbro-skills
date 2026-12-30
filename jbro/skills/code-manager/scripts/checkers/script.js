@@ -24,7 +24,9 @@ function find(read){
   const put=(kinds,name,owner,at,needs,more={})=>{
     const key=owner+'\0'+name,old=seen.get(key);
     // 같은 이름의 함수를 형식만 바꿔 여러 번 적거나, 값과 형식에 같은 이름을 쓴다. 헤더는 하나면 된다.
-    if(old){old.needs||=needs;return old;}
+    // this.이름 = 값은 선언이 따로 있으면 선언을 따른다. private으로 선언하고 생성자에서 채운 것은 안쪽 것이다.
+    if(old&&!old.isFilled===!more.isFilled){old.needs||=needs;return old;}
+    if(old){if(old.isFilled)Object.assign(old,{kinds,line:lineOf(at),needs,isFilled:false});return old;}
     const item={kinds,name,owner,line:lineOf(at),needs,...more};
     seen.set(key,item);
     items.push(item);
@@ -151,7 +153,7 @@ function find(read){
     }
     for(const hit of inner.matchAll(/(?<![\p{L}\p{N}_$.])this\s*\.\s*(#?[\p{L}_$][\p{L}\p{N}_$]*)\s*=(?![=>])/gu)){
       const at=from+hit.index;
-      if(!skips.some(([open,close])=>open<at&&at<close))put(['var','func'],hit[1],owner,at,isOpen&&!/^[#_]/.test(hit[1]));
+      if(!skips.some(([open,close])=>open<at&&at<close))put(['var','func'],hit[1],owner,at,isOpen&&!/^[#_]/.test(hit[1]),{isFilled:true});
     }
   };
 
