@@ -96,8 +96,8 @@ function scanPlain(text,put,lang){
 }
 
 // 자바스크립트는 나눗셈과 정규식을 앞 글자로 가려야 하고, 백틱 문자열의 ${} 안은 다시 코드다.
-function scanScript(text,put){
-  const WORD=/[\p{L}\p{N}_$]+/uy,isName=sign=>/[\p{L}\p{N}_$]/u.test(sign);
+function scanScript(text,put,lang,file){
+  const hasMarkup=/\.(?:jsx|tsx|js)$/.test(file),WORD=/[\p{L}\p{N}_$]+/uy,isName=sign=>/[\p{L}\p{N}_$]/u.test(sign);
   let prev='',word='';
   const template=start=>{
     let from=start,at=start+1;
@@ -108,6 +108,36 @@ function scanScript(text,put){
     }
     put('text',from,Math.min(text.length,at+1));
     return at+1;
+  };
+  // <p>글</p>의 글은 코드가 아니다. 태그와 중괄호 안만 코드로 남긴다.
+  const TAG=/<(?:>|([\p{L}_$][\p{L}\p{N}_$.:-]*)(?=[\s/<>]))/uy;
+  const isMarkup=at=>{
+    TAG.lastIndex=at;
+    const hit=TAG.exec(text);
+    // 형식 매개변수 <T,>, <T extends A>, <T>(a: T) => T와 구분한다.
+    return !!hit&&!(hit[1]&&(/^\s+extends\b/.test(text.slice(TAG.lastIndex,TAG.lastIndex+40))||text[TAG.lastIndex]==='>'&&!text.includes(`</${hit[1]}`,at)));
+  };
+  const markup=start=>{
+    let at=start+1,depth=0;
+    for(;at<text.length;at++){
+      const sign=text[at];
+      if(sign==='"'||sign==="'"){const end=text.indexOf(sign,at+1),to=end<0?text.length:end+1;put('text',at,to);at=to-1;}
+      else if(sign==='{'){prev='';word='';at=code(at+1,true);}
+      else if(text.startsWith('/*',at)){const end=text.indexOf('*/',at+2),to=end<0?text.length:end+2;put('comment',at,to,['/*','*/']);at=to-1;}
+      else if(sign==='<'){if(text[at-1]==='=')at=markup(at)-1;else depth++;}
+      else if(sign==='>'&&text[at-1]!=='='&&!depth--)break;
+    }
+    if(text[at-1]==='/'&&text[at-2]!=='<')return at+1;
+    let from=++at;
+    while(at<text.length){
+      if(text[at]!=='{'&&text[at]!=='<'){at++;continue;}
+      put('text',from,at);
+      if(text[at]==='{'){prev='';word='';at=code(at+1,true)+1;}
+      else if(text[at+1]==='/'){const end=text.indexOf('>',at);return end<0?text.length:end+1;}
+      else at=markup(at);
+      from=at;
+    }
+    return at;
   };
   // ${ 안이면 짝이 맞는 }의 자리에서 멈춘다.
   const code=(at,isHole)=>{
@@ -123,7 +153,9 @@ function scanScript(text,put){
         put('text',at,to);at=to;prev='x';word='';continue;
       }
       if(sign==='`'){at=template(at);prev='x';word='';continue;}
-      if(sign==='/'&&(!prev||/[(,=:[!&|?{};+\-*%~^<>]/.test(prev)||/^(?:return|typeof|case|in|of|delete|void|throw|new|else|do|await|yield)$/.test(word))){
+      const isValue=!prev||/[(,=:[!&|?{};+\-*%~^<>]/.test(prev)||/^(?:return|typeof|case|in|of|delete|void|throw|new|else|do|await|yield|default)$/.test(word);
+      if(sign==='<'&&hasMarkup&&isValue&&isMarkup(at)){at=markup(at);prev='x';word='';continue;}
+      if(sign==='/'&&isValue){
         let end=at+1,isSet=false;
         for(;end<text.length&&text[end]!=='\n';end++){
           if(text[end]==='\\')end++;
@@ -140,8 +172,9 @@ function scanScript(text,put){
     }
     return at;
   };
-  if(text.startsWith('#!'))put('comment',0,(text+'\n').indexOf('\n'),['#']);
-  code(0,false);
+  const first=text.startsWith('#!')?(text+'\n').indexOf('\n'):0;
+  put('comment',0,first,['#']);
+  code(first,false);
 }
 
 // C#의 $"{이름}"에서 중괄호 안은 코드다. @"..."와 """..."""는 끝나는 방법이 서로 다르다.
@@ -193,7 +226,8 @@ function scanCsharp(text,put){
 
 // @func split: 글을 코드, 주석, 문자열로 나눈다. 지운 자리는 빈칸으로 남겨서 줄과 자리가 원래 글과 같다
 // @param lang: [languageOf]가 준 언어
-function split(text,lang){
+// @param file: 화면 태그를 쓸 수 있는 파일인지 확장자로 가린다
+function split(text,lang,file=''){
   const comments=[],strings=[],blank=(from,to)=>text.slice(from,to).replace(/[^\n]/g,' ');
   let code='',plain='',at=0;
   const put=(kind,from,to,mark)=>{
@@ -204,7 +238,7 @@ function split(text,lang){
     (kind==='comment'?comments:strings).push({from,to,mark});
     at=to;
   };
-  (lang.scan||scanPlain)(text,put,lang);
+  (lang.scan||scanPlain)(text,put,lang,file);
   return {code:code+text.slice(at),plain:plain+text.slice(at),comments,strings};
 }
 

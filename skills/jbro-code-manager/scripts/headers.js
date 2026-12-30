@@ -105,7 +105,7 @@ function nameIn(name){
 // unit은 `@class`나 `@file` 하나이고 stray는 다른 파일에 있는 클래스의 멤버다. 줄 번호는 모두 1부터다.
 // @param lang: 이 파일의 언어. [languages.js]의 languageOf가 준 것
 function read(file,text,lang){
-  const parted=split(text,lang),{code,plain,strings}=parted,starts=[0],problems=[],units=[],stray=[];
+  const parted=split(text,lang,file),{code,plain,strings}=parted,starts=[0],problems=[],units=[],stray=[];
   for(let at=text.indexOf('\n');at>=0;at=text.indexOf('\n',at+1))starts.push(at+1);
   const wrong=(line,name,message,fix)=>problems.push({name,line:line+1,message,fix});
   const runs=[];
@@ -151,7 +151,7 @@ function read(file,text,lang){
       else wrong(line,kind+':'+head.name,`@${kind} ${head.name}의 주인이 없다`,`클래스 안에 있으면 그 클래스에 @class를 달고, 밖에 있으면 앞에 "@file ${file.split('/').at(-1)}: 설명"을 적는다`);
     });
   });
-  return {units,stray,problems,code,plain,strings,starts,hasCode:/\S/.test(code)};
+  return {units,stray,problems,code,plain,strings,comments:parted.comments,starts,hasCode:/\S/.test(code)};
 }
 
 module.exports={read,nameIn,KINDS};

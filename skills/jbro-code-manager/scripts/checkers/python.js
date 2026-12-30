@@ -1,7 +1,7 @@
 'use strict';
 
 // @file python.js: 파이썬 파일에서 밖에서 쓰는 클래스, 함수, 변수를 찾는다
-const {pairsOf,cutAt}=require('./shared');
+const {pairsOf,mustClose,holdPlace,cutAt}=require('./shared');
 
 const NAME='[\\p{L}_][\\p{L}\\p{N}_]*',DEFINED=new RegExp(`^(?:async\\s+)?(def|class)\\s+(${NAME})`,'u'),IS_NAME=new RegExp(`^${NAME}$`,'u'),OF_SELF=new RegExp(`^self\\s*\\.\\s*(${NAME})$`,'u');
 const BLOCK=/^(?:async\s+(?:for|with)|if|elif|else|while|for|with|try|except|finally)\b/;
@@ -43,15 +43,12 @@ function targetsOf(text){
 }
 
 // @func find: 파일 하나의 선언을 모두 찾는다. 해석하지 못하면 오류를 낸다
-function find({code,plain,strings,text}){
-  for(const {from,to} of strings){
-    const [open]=text.slice(from,to).match(/^(?:"""|'''|"|')/);
-    if(to-from<open.length*2||!text.startsWith(open,to-open.length))throw Error(`${text.slice(0,from).split('\n').length}번째 줄의 문자열이 닫히지 않았다`);
-  }
+function find(read){
+  const {code,plain,strings}=read;
+  mustClose(read,one=>{const [open]=one.match(/^(?:"""|'''|"|')/);return one.length>=open.length*2&&one.endsWith(open);});
   pairsOf(code);
   // 문자열은 자리만 남긴다. 문자열 안의 줄바꿈은 문장의 끝이 아니다.
-  const signs=code.split('');
-  for(const {from,to} of strings)for(let i=from;i<to;i++)signs[i]=text[i]==='\n'?'\u0001':'\u0002';
+  const signs=holdPlace(code,strings);
   const listed=[...plain.matchAll(/^__all__\s*(?::[^=\n]*)?(?:\+?=|\.extend\s*\()\s*[\[(]([^\])]*)[\])]/gm)].flatMap(hit=>[...hit[1].matchAll(/["']([^"']+)["']/g)].map(one=>one[1]));
   const items=[],seen=new Set(),stack=[],levels=[0];
   let wants=null,marks=[];
@@ -128,7 +125,7 @@ function find({code,plain,strings,text}){
     else if(')]}'.includes(sign))depth--;
     if(sign==='\n'||sign==='\u0001')line++;
     if(sign!=='\n'||depth||signs[i-1]==='\\')continue;
-    sentence(signs.slice(from,i).join('').replace(/\\\n/g,' \n'),begin);
+    sentence(signs.slice(from,i).replace(/\\\n/g,' \n'),begin);
     from=i+1;
     begin=line;
   }

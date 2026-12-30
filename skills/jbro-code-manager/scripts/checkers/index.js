@@ -3,6 +3,8 @@
 // @file index.js: 언어마다 있는 검사기를 고른다. 검사기는 밖에서 쓰는 선언에 헤더가 빠졌는지만 본다
 const CHECKERS={
   python:()=>require('./python'),
+  javascript:()=>require('./script'),
+  typescript:()=>require('./script'),
 };
 
 // @func checkerOf: 그 언어의 검사기. 아직 없으면 null이다

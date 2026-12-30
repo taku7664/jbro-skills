@@ -27,6 +27,21 @@ function pairsOf(code){
   return pairs;
 }
 
+// @func mustClose: 닫히지 않은 문자열이나 주석이 있으면 멈춘다
+// @param isClosed: 문자열 조각 하나가 제대로 끝났는지 보는 함수
+function mustClose({text,strings,comments},isClosed){
+  const stop=(at,what)=>{throw Error(`${linesOf(text)(at)}번째 줄의 ${what} 닫히지 않았다`);};
+  for(const {from,to} of strings)if(!isClosed(text.slice(from,to)))stop(from,'문자열이');
+  for(const {from,to,mark} of comments)if(mark[1]&&(to-from<mark[0].length+mark[1].length||!text.startsWith(mark[1],to-mark[1].length)))stop(from,'주석이');
+}
+
+// @func holdPlace: 지운 문자열 자리를 빈칸 대신 표시로 채운다. 문자열로 끝난 줄과 값이 없는 줄을 구분한다. 문자열 안의 줄바꿈은 줄의 끝이 아니다
+function holdPlace(code,strings){
+  let held='',at=0;
+  for(const {from,to} of strings){held+=code.slice(at,from)+code.slice(from,to).replace(/\n/g,'\u0001').replace(/[^\u0001]/g,'\u0002');at=to;}
+  return held+code.slice(at);
+}
+
 // @func cutAt: 괄호 밖에 있는 기호에서 글을 나눠 {text, at} 목록으로 돌려준다
 // @param isCut: 그 자리에서 나눌지 정하는 함수
 function cutAt(text,isCut){
@@ -41,4 +56,4 @@ function cutAt(text,isCut){
   return found;
 }
 
-module.exports={linesOf,pairsOf,cutAt};
+module.exports={linesOf,pairsOf,mustClose,holdPlace,cutAt};
