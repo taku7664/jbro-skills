@@ -1,6 +1,7 @@
 'use strict';
 
 // @file cpp.js: C와 C++ 파일에서 클래스, 함수, 변수를 찾는다. 헤더 파일에 있는 것만 밖에서 쓴다고 본다
+// 하지 않는 일: 매크로를 풀지 않는다. 매크로가 만드는 이름은 모른다.
 const {linesOf,pairsOf,mustClose,holdPlace,readBranches}=require('./shared');
 
 const NAME='[\\p{L}_][\\p{L}\\p{N}_]*',PATH=`(?:${NAME}\\s*(?:<[^;{}()]*>)?\\s*::\\s*)*~?${NAME}`;
@@ -10,10 +11,20 @@ const IS_PASSED=/^(?:using\s+namespace|using\s+(?:typename\s+)?[\w:<>,\s]+;|frie
 const SPECIFIER=/^(?:(?:inline|static|virtual|constexpr|consteval|constinit|const|volatile|mutable|extern|thread_local|register|typedef|export|typename|__forceinline|__inline|__extension__)\b(?:\s*\u0002+)?|explicit\b)\s*/;
 // 괄호가 붙지만 함수 이름이 아닌 말
 const WITH_PAREN=/(?:^|[^\p{L}\p{N}_])(?:alignas|_Alignas|__declspec|__attribute__|__attribute|decltype|typeof|__typeof__|noexcept|explicit|throw|requires|sizeof)\s*$/u;
-const MACRO=/^[A-Z][A-Z0-9_]*[A-Z0-9]\b/;
+const MACRO=/^_*[A-Z][A-Z0-9_]*[A-Z0-9_]\b/;
 // 함수를 가리키는 변수의 첫 괄호 속. (*done)이나 (STDCALL *done)
 const POINTER=new RegExp(`^\\s*(?:(?:__\\w+|[A-Z][A-Z0-9_]*)\\s+)?(?:${NAME}\\s*::\\s*)*[*&]+\\s*(?:const\\s+)?(${NAME})?`,'u');
+// 형을 이루는 말과, 형도 이름도 아닌 말
+const BUILT_IN=/^(?:unsigned|signed|long|short|int|char|float|double|void|bool|auto|wchar_t)$/,NO_TYPE=/^(?:struct|enum|class|union|const|volatile|static|extern|inline|constexpr|typename|mutable|thread_local|register)$/;
 const INNER_SPACE=/^(?:detail|details|internal|impl)$/;
+
+// int count SHOP_ALIGNED;처럼 변수 이름 뒤에 붙은 매크로를 뗀다. 형과 이름이 앞에 다 있을 때만 매크로로 본다.
+const withoutTail=head=>{
+  const cut=head.match(new RegExp(`^([^]*?)(${NAME})\\s+_*[A-Z][A-Z0-9_]+\\s*$`,'u'));
+  if(!cut||BUILT_IN.test(cut[2])||NO_TYPE.test(cut[2]))return head;
+  const hasType=/[*&>]\s*$/.test(cut[1])||(cut[1].match(new RegExp(NAME,'gu'))||[]).some(one=>!MACRO.test(one)&&!NO_TYPE.test(one));
+  return hasType?cut[1]+cut[2]:head;
+};
 
 // @func find: 파일 하나의 선언을 모두 찾는다. 해석하지 못하면 오류를 낸다
 function find(read){
@@ -99,6 +110,8 @@ function find(read){
       if(code.startsWith('[[',at)){at=pairs.get(at)+1;continue;}
       const near=code.slice(at,at+120),template=near.match(/^template\s*</),specifier=near.match(SPECIFIER);
       if(template){const to=angleOf(at+template[0].length-1);if(to<0)throw Error(`${lineOf(at)}번째 줄의 <가 닫히지 않았다`);at=to+1;continue;}
+      const pragma=near.match(/^(?:__pragma|_Pragma)\s*(?=\()/);
+      if(pragma){at=pairs.get(at+pragma[0].length)+1;if(!/\S/.test(code.slice(at,end)))return end;continue;}
       if(/^extern\s+template\b/.test(near))return semicolon(at,end)+1;
       if(specifier){isTypedef||=near.startsWith('typedef');at+=specifier[0].length;if(specifier[0].startsWith('explicit')&&code[at]==='(')at=pairs.get(at)+1;continue;}
       const macro=near.match(MACRO);
@@ -175,7 +188,7 @@ function find(read){
       break;
     }
     if(stop>=end){if(/\S/.test(code.slice(at,end))&&!MACRO.test(rest))throw Error(`${lineOf(at)}번째 줄의 선언이 끝나지 않았다`);return end;}
-    const head=code.slice(at,stop),named=head.match(new RegExp(`(${PATH})\\s*(?:<[^]*>)?\\s*$`,'u'));
+    const head=code[stop]==='('?code.slice(at,stop):withoutTail(code.slice(at,stop)),named=head.match(new RegExp(`(${PATH})\\s*(?:<[^]*>)?\\s*$`,'u'));
     if(code[stop]==='('){
       const inner=code.slice(stop+1,pairs.get(stop)),after=skip(pairs.get(stop)+1),pointer=inner.match(POINTER)||isTypedef&&inner.match(new RegExp(`^\\s*(${NAME})\\s*$`,'u'));
       // 함수를 가리키는 변수 int (*done)(int)
