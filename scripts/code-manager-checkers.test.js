@@ -80,7 +80,7 @@ const SCRIPT = {
 };
 
 test('자바스크립트와 타입스크립트에서 헤더를 하나씩 지우면 그 이름으로 걸린다', t => {
-  assert.equal(dropEach(t, SCRIPT, /\.(ts|tsx|js)$/), 19);
+  assert.equal(dropEach(t, SCRIPT, /\.(ts|tsx|js)$/), 20);
   dropEach(t, mixed, /\.js$/);
 });
 
@@ -104,4 +104,56 @@ test('자바스크립트의 헷갈리는 글에서도 선언을 놓치거나 지
 test('괄호나 따옴표가 안 맞는 자바스크립트 파일은 못 읽었다고 알린다', () => {
   for (const text of ['export const a = {', 'export function a( {}', "const a = 'b", 'const a = `b', 'const a = `b${c', '/* a', 'const a = [1)', 'export const A = <p>{</p>'])
     assert.throws(() => found('a.jsx', text), /닫히지 않았다|짝이 맞는/, text);
+});
+
+const GODOT = {
+  'code-manager.json':JSON.stringify({roots:['game']}),
+  'game/_module.md':lines('@module 가게: 판다','하지 않는 일: 만들지 않는다'),
+  'game/till.gd':lines('@tool','## @class Till: 계산대','class_name Till','extends Node','','## @event paid: 다 냈다','signal paid(change: int)','','## @var State: 상태','enum State { OPEN, CLOSED = 3 }','enum { LEFT, RIGHT }','','## @var WIDE: 너비','const WIDE := 3; const _DEEP = 2','','## @var room: 칸 수','@export_range(0, 10) var room: int = 3:','\tset(given):','\t\troom = given','','## @var bag: 가방','@export','var bag := {','\t"a": 1,','}','var _count = 0','','func _ready() -> void:','\tpass','','## @func pay: 받는다','@rpc("any_peer") static func pay(book: Book,','\t\tgiven := func(): return 1) -> int:','\tvar left = 1','\treturn left','','## @func shut: 닫는다','func shut(): room = 0; bag = {}','','## @class Row: 한 줄','class Row extends RefCounted:','\t## @var id: 번호','\tvar id = 0','','\tfunc _init(): pass','','\t## @func show: 보여 준다','\tfunc show():','\t\tpass'),
+};
+
+test('고도에서 헤더를 하나씩 지우면 그 이름으로 걸린다', t => {
+  assert.equal(dropEach(t, GODOT, /\.gd$/), 11);
+  dropEach(t, godot, /\.gd$/);
+});
+
+test('고도의 안쪽 것과 함수 안의 것은 헤더가 없어도 된다', () => {
+  assert.deepEqual(found('a.gd', ...GODOT['game/till.gd'].split('\n')), ['!class Till','!event paid','!var State','var LEFT','var RIGHT','!var WIDE','var _DEEP','!var room','!var bag','var _count','func _ready','!func pay','!func shut','!class Row','!var Row.id','func Row._init','!func Row.show']);
+  assert.deepEqual(found('a.gd', 'extends Node', '"""', 'var fake', '"""', 'class _A: var b = 1; var c = 2', 'class D:', '    class E:', '        var f', '    var g', '@abstract func h()', 'var i = """', 'func j(): pass', '"""', 'var k = 1 + \\', '  2', 'func test_l(): pass'),
+    ['class _A','var _A.b','var _A.c','!class D','!class D.E','!var D.E.f','!var D.g','!func h','!var i','!var k','func test_l']);
+});
+
+test('문법이 깨진 고도 파일은 못 읽었다고 알린다', () => {
+  for (const text of ['func a(:\n\tpass', 'var a = "b', 'class A\n\tvar b', 'total = 1', '\tvar a', 'func a\n\tpass', 'var', 'class A:\n\tvar b\n\t\tvar c = 1\n  var d'])
+    assert.throws(() => found('a.gd', text), undefined, text);
+});
+
+const CSHARP = {
+  'code-manager.json':JSON.stringify({roots:['Shop']}),
+  'Shop/_module.md':lines('@module 가게: 판다','하지 않는 일: 만들지 않는다'),
+  'Shop/Till.cs':lines('using System;','namespace Shop','{','    /// @class Way: 방향','    public enum Way { Left, Right }','','    /// @class Paid: 냈을 때 부르는 모양','    public delegate void Paid(int change);','','    /// @class IRow: 한 줄','    internal interface IRow','    {','        /// @var Id: 번호','        int Id { get; }','        /// @func Show: 보여 준다','        void Show();','    }','','    /// @class Till: 계산대','    [Serializable]','    public abstract class Till<T> : Desk, IRow where T : class','    {','        /// @var Room: 칸 수','        public const int Room = 1,','            /// @var Deep: 깊이','            Deep = 2;','        private int _count;','        int _left;','        /// @event Changed: 바뀌면 부른다','        public event Action<int, string> Changed;','        /// @var Id: 번호','        public int Id { get; private set; } = 3;','        /// @var Name: 이름','        protected string Name => $"{(Room > 1 ? "}" : "{")}";','','        public Till() { }','        ~Till() { }','        public override string ToString() => @"""{";','        void IRow.Show() { }','        public static bool operator ==(Till<T> a, Till<T> b) => true;','        public int this[int at] => at;','','        /// @func Pay: 받는다','        public Dictionary<string, List<int>> Pay<U>(U book, int given = 1) where U : T','        {','            int Inner() => 1;','            return null;','        }','','        /// @class Row: 안쪽 줄','        protected struct Row','        {','            /// @var Size: 크기','            public (int, int) Size;','        }','        class Hidden { public int Shown; }','    }','}'),
+  'Shop/Till.More.cs':lines('namespace Shop;','// @class Till','partial class Till<T>','{','    // @func Shut: 닫는다','    public void Shut() { }','}','','// @class Book: 책','// @param Title: 제목','// @param Price: 값','public record Book(string Title, [property: Old] int Price = 1);'),
+};
+
+test('C#에서 헤더를 하나씩 지우면 그 이름으로 걸린다', t => {
+  assert.equal(dropEach(t, CSHARP, /\.cs$/), 16);
+  dropEach(t, csharp, /\.cs$/);
+  assert.deepEqual(codes(shop(t, CSHARP, {'Shop/Till.More.cs':text => text.replace('// @param Title: 제목\n', '')})), ['absent Shop/Till.More.cs:Book.Title']);
+  assert.ok(codes(shop(t, CSHARP, {'Shop/Till.More.cs':text => text.replace('// @class Till\n', '')})).includes('absent Shop/Till.More.cs:Till'), '나눠 적은 파일에도 이름은 적는다');
+});
+
+test('C#의 안쪽 것과 물려받은 것은 헤더가 없어도 된다', () => {
+  assert.deepEqual(found('a.cs', ...CSHARP['Shop/Till.cs'].split('\n')).filter(one => one[0] !== '!'), ['var Till._count','var Till._left','func Till.ToString','func Till.Show','class Till.Hidden','var Till.Hidden.Shown']);
+  assert.deepEqual(found('a.cs', 'using UnityEngine;', 'var x = 1;', 'if (x > 1) { Run(); }', 'public class A : MonoBehaviour { protected virtual void Awake() {} public void Run() {} }', 'file class B { public int C; }'), ['!class A','func A.Awake','!func A.Run','class B','var B.C']);
+});
+
+test('C#의 #if는 첫 갈래를 읽고 안 읽은 갈래를 알린다', t => {
+  const file = 'Shop/Pay/Till.cs';
+  assert.deepEqual(coverage(load(shop(t, csharp))).skipped, [{file, line:15, why:'#else 갈래'}]);
+  assert.deepEqual(found('a.cs', '#if false // 끔', 'class A {', '#else', 'class B {', '#endif', '}', '#if X', 'class C {}', '#elif Y', 'class D {}', '#if Z', 'class E {}', '#else', 'class F {}', '#endif', '#endif'), ['!class B','!class C']);
+});
+
+test('괄호나 따옴표가 안 맞는 C# 파일은 못 읽었다고 알린다', () => {
+  for (const text of ['class A {', 'class A { void B( { } }', 'class A { string b = "c; }', 'class A { string b = @"c; }', 'class A { int }', '/* a', 'class A { string b = """\n c'])
+    assert.throws(() => found('a.cs', text), undefined, text);
 });

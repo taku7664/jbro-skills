@@ -56,4 +56,27 @@ function cutAt(text,isCut){
   return found;
 }
 
-module.exports={linesOf,pairsOf,mustClose,holdPlace,cutAt};
+// @func readBranches: #if는 첫 갈래만 남긴다. 두 갈래를 다 읽으면 괄호 짝이 안 맞는다. #if 0이면 다음 갈래를 읽는다
+function readBranches(code){
+  const stack=[],skipped=[],rows=code.split('\n');
+  let isGoing=false;
+  const left=rows.map((row,at)=>{
+    const isRest=isGoing,hit=!isRest&&row.match(/^\s*#\s*(\w+)/);
+    isGoing=!!(isRest||hit)&&/\\\s*$/.test(row);
+    if(hit){
+      const last=stack.at(-1),isDead=/^\s*#\s*(?:el)?if\s+(?:false|0)\s*$/.test(row);
+      if(/^if/.test(hit[1]))stack.push({isOff:isDead,isDone:!isDead});
+      else if(/^el/.test(hit[1])&&last){
+        // 처음부터 안 읽는 바깥 갈래 안이면 따로 알리지 않는다.
+        if(last.isDone&&!last.isOff&&!stack.slice(0,-1).some(one=>one.isOff))skipped.push({line:at+1,why:`#${hit[1]} 갈래`});
+        last.isOff=last.isDone||isDead;
+        last.isDone||=!isDead;
+      }
+      else if(hit[1]==='endif')stack.pop();
+    }
+    return isRest||hit||stack.some(one=>one.isOff)?' '.repeat(row.length):row;
+  });
+  return {code:left.join('\n'),skipped};
+}
+
+module.exports={linesOf,pairsOf,mustClose,holdPlace,cutAt,readBranches};

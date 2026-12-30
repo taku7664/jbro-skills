@@ -404,9 +404,9 @@ test('문서대로 연결하면 AI가 검사를 부르지 않아도 어긋난 �
       fs.writeFileSync(book, text);
       fire('PostToolUse', call);
     };
-    edit(godot['game/stock/book.gd'] + `\n## ${host}의 기록.\nvar diary: Diary\n`);
+    edit(godot['game/stock/book.gd'] + `\n## @var diary: ${host}의 기록\nvar diary: Diary\n`);
     assert.equal(fire('Stop').decision, 'block', host + '에서 적지 않은 연결');
-    edit(godot['game/stock/book.gd'] + `\n## ${host}가 매긴 쪽수.\nvar pages := 0\n`);
+    edit(godot['game/stock/book.gd'] + `\n## @var pages: ${host}가 매긴 쪽수\nvar pages := 0\n`);
     const ended = fire('Stop');
     assert.notEqual(ended.decision, 'block');
     assert.match(ended.systemMessage, /passed/);

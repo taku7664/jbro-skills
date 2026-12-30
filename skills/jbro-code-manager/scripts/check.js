@@ -72,9 +72,12 @@ function check(project,{checkers=checkerOf}={}){
       // 헤더는 바로 아래 선언 하나의 것이다. 이름이 같은 다음 선언은 자기 헤더가 따로 있어야 한다.
       const near=mine.find(({span})=>span.from<=item.line&&item.line<=span.to&&items.find(one=>last(one.name)===name&&one.line>=span.from).owner===item.owner),any=near||mine.find(one=>isUnit?one.kind==='class':one.span.member&&isHome(one.unit,item.owner));
       if(!any){
-        if(!item.needs||faulty.has(item.name))return;
+        if(!item.needs||faulty.has(item.name)||item.isParam&&units.some(unit=>last(unit.name)===last(item.owner)&&unit.params.some(one=>one.name===item.name)))return;
+        const twin=isUnit&&read.lang.id==='csharp'&&units.find(unit=>unit.name===item.name&&unit.file!==file);
         const to=items[i+1]?.line??Infinity;
-        add('absent',file+':'+full,{file,line:item.line},`헤더가 없는 ${KIND[item.kinds[0]]}: ${full}`,how(file,item.kinds[0],item.name),read.code.split('\n').slice(item.line-1,to-1).join('\n')||full);
+        add('absent',file+':'+full,{file,line:item.line},`헤더가 없는 ${KIND[item.kinds[0]]}: ${full}`,
+          twin?`나눠 적은 클래스면 바로 위에 "${read.lang.line[0]} @class ${item.name}"만 적는다. 설명은 ${twin.file}에 있다`:item.isParam?`${item.owner}의 @class 아래에 "${read.lang.line[0]} @param ${item.name}: 설명"을 적는다`:how(file,item.kinds[0],item.name),
+          read.code.split('\n').slice(item.line-1,to-1).join('\n')||full);
         return;
       }
       if(!item.kinds.includes(any.kind))add('header',`${file}:${full}:종류`,{file,line:item.line},`${KIND[item.kinds[0]]}인데 @${any.kind}로 적었다: ${full}`,`@${item.kinds[0]} ${item.name}: 설명으로 고친다`);
