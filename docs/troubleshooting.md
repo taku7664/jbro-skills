@@ -7,6 +7,7 @@
 - Codex에서 사용하지 않는 이전 연결은 정션의 실제 대상과 원본을 대조한 뒤 정션만 해제합니다. [현재 스킬 연결](install.md) 후 새 세션에서 목록을 확인하세요.
 - 0.18.0부터 `jbro-codemap`의 이름이 `jbro-code-manager`입니다. 프로젝트의 `codemap.json`과 `codemap-baseline.json`은 `code-manager.json`과 `code-manager-baseline.json`으로 바꾸고, 개별 연결은 [새 이름으로 다시 연결](install.md)하세요.
 - 0.19.0부터 `jbro-code-manager`는 고도의 `##`과 C#의 `<summary>` 대신 주석의 `@class`, `@func` 같은 헤더를 읽습니다. `code-manager.json`에 `language`가 있는 프로젝트는 예전 형식이라는 안내가 나오고 검사가 멈춥니다. “예전 형식의 주석을 새 헤더로 바꿔 줘”라고 요청하거나, 바꾸기 전까지는 프로젝트에 복사해 둔 예전 도구를 그대로 쓰세요.
+- 0.20.0부터 `jbro-code-manager`의 도구는 Node.js가 아니라 Python 3.10 이상으로 실행합니다. 헤더, `code-manager.json`, `code-manager-baseline.json`은 그대로 씁니다. 프로젝트에 도구를 복사해 두었다면 그 폴더를 지우고 새 `scripts`와 `templates`를 복사한 뒤, CI와 자동 검사 파일의 명령을 `python tools/code-manager/scripts/code_manager.py check .`처럼 바꾸세요.
 
 ## 스킬이 안 보이거나 참고 문서를 못 읽을 때
 

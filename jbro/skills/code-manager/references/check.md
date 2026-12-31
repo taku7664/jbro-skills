@@ -1,11 +1,11 @@
 # 검사와 만들기
 
 ```sh
-node 스킬폴더/scripts/code-manager.js check 프로젝트
-node 스킬폴더/scripts/code-manager.js build 프로젝트
+python 스킬폴더/scripts/code_manager.py check 프로젝트
+python 스킬폴더/scripts/code_manager.py build 프로젝트
 ```
 
-Node.js만 있으면 됩니다. `check`는 파일을 쓰지 않습니다. `build`는 `build/code-manager.html` 하나를 만듭니다. 인터넷 없이 브라우저로 열립니다.
+Python 3.10 이상이 있어야 합니다. 맥과 리눅스에서는 `python` 대신 `python3`를 씁니다. `check`는 파일을 쓰지 않습니다. `build`는 `build/code-manager.html` 하나를 만듭니다. 인터넷 없이 브라우저로 열립니다.
 
 | 종료 코드 | 뜻 |
 | --- | --- |
@@ -31,7 +31,7 @@ Node.js만 있으면 됩니다. `check`는 파일을 쓰지 않습니다. `build
 설명이 맞는 말인지는 도구가 모릅니다. 고친 함수의 설명은 직접 다시 읽습니다. 아래 명령이 코드만 바뀌고 설명은 그대로인 곳을 골라 줍니다. 실패로 치지 않는 목록이고, git 저장소에서만 됩니다.
 
 ```sh
-node 스킬폴더/scripts/code-manager.js review 프로젝트 비교할커밋
+python 스킬폴더/scripts/code_manager.py review 프로젝트 비교할커밋
 ```
 
 ## 고치는 순서

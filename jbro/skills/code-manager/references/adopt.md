@@ -5,7 +5,7 @@
 1. 틀을 봅니다. 파일을 만들지 않고 보여 주기만 합니다.
 
    ```sh
-   node 스킬폴더/scripts/code-manager.js init 프로젝트
+   python 스킬폴더/scripts/code_manager.py init 프로젝트
    ```
 
    코드가 있는 폴더마다 하나씩 제안합니다. 너무 잘게 나뉘면 `--modules 폴더,폴더`로 모듈로 볼 폴더만 고릅니다. 외부 에셋은 `code-manager.json`의 `exclude`에 적습니다.
@@ -17,7 +17,7 @@
 5. 지금 있는 문제를 적어 둡니다. 다음 검사부터는 새로 생긴 것만 잡힙니다.
 
    ```sh
-   node 스킬폴더/scripts/code-manager.js baseline 프로젝트 --write
+   python 스킬폴더/scripts/code_manager.py baseline 프로젝트 --write
    ```
 
 ## 적어 둔 문제 다루기

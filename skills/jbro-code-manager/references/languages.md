@@ -5,22 +5,22 @@
 ## 모르는 확장자 읽기
 
 - 아는 언어와 주석 모양이 같으면 프로젝트 설정의 `extensions`에 적습니다. 도구는 고치지 않습니다.
-- 주석 모양이 다르면 [언어 표](../scripts/languages.js)의 `LANGUAGES`에 한 줄을 더합니다. 확장자, 한 줄 주석, 여러 줄 주석, 문자열 기호를 적습니다.
+- 주석 모양이 다르면 [언어 표](../scripts/languages.py)의 `LANGUAGES`에 한 줄을 더합니다. 확장자, 한 줄 주석, 여러 줄 주석, 문자열 기호를 적습니다.
 - 클래스 밖에 함수를 따로 적는 언어는 `scope`를 `flat`, 파일이 곧 클래스인 언어는 `script`로 적습니다.
 
 ## 검사기 만들기
 
-1. `scripts/checkers/언어.js`를 만들고 [검사기 목록](../scripts/checkers/index.js)에 한 줄을 더합니다. [고도 검사기](../scripts/checkers/gdscript.js)가 짧아서 먼저 보기 좋습니다.
-2. `find(read)`를 내보냅니다. `read.code`는 주석과 문자열을 같은 길이의 빈칸으로 지운 코드이고, `read.text`는 원래 글입니다. `{items, skipped}`를 돌려줍니다.
+1. `scripts/checkers/언어.py`를 만들고 [검사기 목록](../scripts/checkers/__init__.py)에 한 줄을 더합니다. [고도 검사기](../scripts/checkers/gdscript.py)가 짧아서 먼저 보기 좋습니다.
+2. 함수 `find(read)`를 만듭니다. `read.code`는 주석과 문자열을 같은 길이의 빈칸으로 지운 코드이고, `read.text`는 원래 글입니다. `(items, skipped)`를 돌려줍니다. `items`에는 [공통 도구](../scripts/checkers/shared.py)의 `Declared`를 담습니다.
 
 | `items`의 값 | 뜻 |
 | --- | --- |
 | `kinds` | 달아도 되는 헤더. 첫 번째 것을 권합니다. |
 | `name`, `owner`, `line` | 이름, 바깥 클래스, 줄 |
-| `needs` | 헤더가 꼭 있어야 하면 `true`. 밖에서 쓰는 것인지로 정합니다. |
+| `needs` | 헤더가 꼭 있어야 하면 `True`. 밖에서 쓰는 것인지로 정합니다. |
 
 3. 일부러 안 읽은 곳은 `skipped`에 줄과 이유를 적습니다.
-4. 짝이 안 맞는 괄호처럼 해석하지 못한 파일은 오류를 던집니다. 조용히 넘기지 않습니다.
+4. 짝이 안 맞는 괄호처럼 해석하지 못한 파일은 `ValueError`를 냅니다. 조용히 넘기지 않습니다.
 5. 검사기는 빠뜨린 헤더만 찾습니다. 검사기가 있든 없든 구조도와 위키가 같아야 합니다.
 
 ## 맞는지 확인하기
