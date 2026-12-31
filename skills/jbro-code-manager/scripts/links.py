@@ -55,20 +55,21 @@ class _Finder:
         return [words, re.sub(r"\.([mc]?)jsx?\Z", r".\1ts", words), re.sub(r"\.[mc]?jsx?\Z", ".tsx", words)]
 
     def in_package(self, name, rest):
-        """이름으로 부른 폴더 안에서 찾는다"""
-        for folder, entries in self.packages[name]:
-            tries = [posixpath.normpath(f"{folder}/{one}{tail}") for one in self.swap(rest or ".") for tail in _TAILS]
-            for full in tries if rest else [*entries, *tries]:
-                if full in self.files:
-                    return full
+        """이름에 적어 둔 경로에서 찾는다"""
+        for path in self.packages[name]:
+            for one in self.swap(path.replace("*", rest)) if ("*" in path) == bool(rest) else ():
+                for tail in _TAILS:
+                    full = posixpath.normpath(one + tail)
+                    if full in self.files:
+                        return full
         return None
 
     def look(self, here, words, is_module):
         steps = words.split("/")
-        for count in range(len(steps), 0, -1) if self.packages else ():
-            name = "/".join(steps[:count])
-            if name in self.packages:
-                return self.in_package(name, "/".join(steps[count:]))
+        names = [count for count in range(len(steps), 0, -1) if "/".join(steps[:count]) in self.packages] if self.packages else ()
+        if names:
+            # 자세히 적은 이름부터 본다.
+            return next(filter(None, (self.in_package("/".join(steps[:count]), "/".join(steps[count:])) for count in names)), None)
         is_near = bool(re.match(r"\.\.?(?:/|\Z)", words))
         tries = [one + tail for one in self.swap(words) for tail in _TAILS]
         for base in [here] if is_near else ["", *self.roots] if words.startswith("/") else [here, "", *self.roots]:
