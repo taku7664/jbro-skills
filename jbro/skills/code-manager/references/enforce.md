@@ -12,25 +12,25 @@
 
 ## 도구를 프로젝트에 넣기
 
-자동으로 돌리려면 모두가 같은 도구를 써야 합니다. 이 스킬의 `scripts`와 `templates` 폴더를 프로젝트 안 한 폴더, 예를 들어 `tools/code-manager`에 그대로 복사합니다. 복사한 파일은 고치지 않습니다. 새 버전은 통째로 다시 복사합니다.
+자동으로 돌리려면 모두가 같은 도구를 써야 합니다. 이 스킬의 `scripts`와 `templates` 폴더를 프로젝트 안 한 폴더, 예를 들어 `tools/code-manager`에 그대로 복사합니다. 복사한 파일은 고치지 않습니다. 새 버전은 폴더를 지우고 통째로 다시 복사합니다.
 
 ## PR
 
-기존 CI의 검사 단계에 한 줄을 더합니다. 실패하면 합칠 수 없게 하는 설정은 저장소 관리자가 합니다.
+기존 CI의 검사 단계에 한 줄을 더합니다. CI에 Python 3.10 이상이 있는지 먼저 봅니다. 실패하면 합칠 수 없게 하는 설정은 저장소 관리자가 합니다.
 
 ```sh
-node tools/code-manager/scripts/code-manager.js check .
+python tools/code-manager/scripts/code_manager.py check .
 ```
 
 ## AI가 작업을 끝낼 때
 
-`jbro-harness` 스킬이 설치돼 있으면 그 스킬의 자동 검사에 등록합니다. 아래 파일을 `tools/code-manager.probe.cjs`로 두고 `runner`를 `probe`로 지정합니다.
+`jbro-harness` 스킬이 설치돼 있으면 그 스킬의 자동 검사에 등록합니다. 아래 파일을 `tools/code-manager.probe.cjs`로 두고 `runner`를 `probe`로 지정합니다. `jbro-harness`가 Node.js로 돌기 때문에 이 파일만 JavaScript입니다. 맥과 리눅스에서는 `python`을 `python3`로 바꿉니다.
 
 ```js
 const {spawnSync}=require('node:child_process');
-const ran=spawnSync(process.execPath,['tools/code-manager/scripts/code-manager.js','check','.'],{encoding:'utf8',windowsHide:true});
+const ran=spawnSync('python',['tools/code-manager/scripts/code_manager.py','check','.'],{encoding:'utf8',windowsHide:true});
 if(ran.status===0)console.log('{"id":"code-manager","status":"passed"}');
-else{console.error(ran.stderr);process.exitCode=1;}
+else{console.error(ran.stderr||'python을 실행하지 못했습니다');process.exitCode=1;}
 ```
 
 `inputs`에는 코드 폴더, `code-manager.json`, `tools/code-manager`, 있으면 `code-manager-baseline.json`과 흐름 문서를 적습니다. 검사 한 번의 한도는 10초, 2,048파일, 16 MiB입니다. 넘으면 PR에서만 검사합니다.

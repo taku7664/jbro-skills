@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "jbro-skills",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "description": "프로젝트 하네스 구축, 게임 아이디어 발상, 실행 계획 수립, 자료 조사, 코드 구조도와 블로그 글 작성을 위한 스킬 여섯 개",
   "extensions": {
     "com.openai": {

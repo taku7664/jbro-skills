@@ -6,7 +6,7 @@ const {execFileSync} = require('node:child_process');
 const routes = {
   'jbro-idea': ['principles.md','questions.md','routing.md','exploration.md','development.md',
     'evaluation.md','feedback.md','handoff.md'],
-  'jbro-code-manager': ['design.md','adopt.md','comments.md','check.md','enforce.md','languages.md','scripts/code-manager.js'],
+  'jbro-code-manager': ['design.md','adopt.md','comments.md','check.md','enforce.md','languages.md','scripts/code_manager.py'],
   'jbro-blog': ['principles.md','workflow.md','topics.md','research.md','article-types.md','writing-style.md',
     'visuals.md','html.md','tistory.md','seo.md','review.md','delivery.md','scripts/blog.js'],
   'jbro-plan': ['principles.md','questions.md','plan.md','handoff.md','acceptance.md','failure-modes.md',
@@ -17,7 +17,7 @@ const routes = {
 const detail = /--(?:body-file|apply|title|required|title-prefix|checklist)\b|(?:비밀값|민감정보|토큰|권한|방화벽|인증서)[^\n]*(?:한다|하라|말라|하세요|금지)[.。]?\s*$/im;
 const policy = /매개변수 바인딩|서버에서 요청별|키 폐기|무단 접근|인증서 검증|권한 확대|프롬프트 인젝션|HTML에 도달/;
 const headings = ['# jbro-skills','## 설치','## 사용 예시','## 업데이트와 제거','## 기여'];
-const internal = /(?:SKILL\.md|(?:references|templates|scripts)\/|(?<!Node)\.js\b|jbro-harness:(?:start|end)|^---$|^description:)/m;
+const internal = /(?:SKILL\.md|(?:references|templates|scripts)\/|(?<!Node)\.js\b|\.py\b|jbro-harness:(?:start|end)|^---$|^description:)/m;
 const links = s => [...s.matchAll(/\[[^\]\n]+\]\(([^)\s]+)\)/g)].map(m => m[1]);
 
 const {twinPath,claudeVersion,renderPlan,planSource}=require('./sync-skills');
@@ -111,7 +111,7 @@ function check(files, warnings = []) {
 
 const pathsToCheck = ['.github/pull_request_template.md','.github/ISSUE_TEMPLATE','README.md','CONTRIBUTING.md',
   'AGENTS.md','CLAUDE.md','.jbro-harness','docs','skills','jbro/skills'];
-const relevant = p => /\.(md|js|html|css|json|yml)$/.test(p);
+const relevant = p => /\.(md|js|py|html|css|json|yml)$/.test(p);
 
 function workspace() {
   const fs = require('node:fs');

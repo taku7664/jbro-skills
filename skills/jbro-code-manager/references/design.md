@@ -7,7 +7,7 @@
 3. 도구로 설정 파일과 폴더 설명의 틀을 만들고, [폴더 설명](comments.md#폴더-설명)을 보며 `TODO`를 채웁니다. 앞으로 만들 클래스는 `@group`에 적습니다.
 
    ```sh
-   node 스킬폴더/scripts/code-manager.js init 프로젝트 --modules game/screen,game/pay,game/cart --write
+   python 스킬폴더/scripts/code_manager.py init 프로젝트 --modules game/screen,game/pay,game/cart --write
    ```
 
 4. [검사하고 만듭니다](check.md). 아직 없는 클래스와 연결은 점선으로 나옵니다.
