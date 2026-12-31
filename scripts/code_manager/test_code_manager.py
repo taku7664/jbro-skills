@@ -246,6 +246,29 @@ class StructureTest(ShopTest):
         self.assertEqual(links("import '@ide/diagram';", tsconfig='{\n  // 줄인 이름\n  "compilerOptions": {"baseUrl": "./src", "paths": {"@ide/*": ["editors/*"],}}\n}'), ["diagram.ts"])
         self.assertEqual(links("import '@shop/diagram';", packages__diagram__package="{"), [], "깨진 설정은 넘어간다")
 
+    def test_package_exports_and_exact_aliases(self):
+        far = "packages/element/src/dom/render.ts"
+
+        def links(line, told, **changes):
+            files = {"code-manager.json": '{"roots": ["apps", "packages"]}', far: "// @file render.ts: 그린다\n// @func view: 그린다\nexport function view() {}\n",
+                     "apps/web/page.ts": f"// @file page.ts: 화면\nimport '{line}';\n// @func go: 연다\nexport const go = () => 1;\n",
+                     "apps/ide/view.ts": "// @file view.ts: 편집기\n// @func open: 연다\nexport function open() {}\n",
+                     "packages/element/package.json": json.dumps({"name": "@shop/element", **told}), **changes}
+            return [one["to"] for one in load(self.shop(files)).links]
+
+        for given in ("./src/dom/render.ts", {"types": "./dist/dom/render.d.ts", "import": "./dist/dom/render.js"}, {"import": {"types": "./src/dom/render.ts"}},
+                      [{"node": "./build/dom/render.js"}]):
+            self.assertEqual(links("@shop/element/view", {"exports": {".": "./src/index.ts", "./view": given}}), ["render.ts"], given)
+        self.assertEqual(links("@shop/element/render", {"exports": {"./*": "./src/dom/*.ts"}}), ["render.ts"])
+        self.assertEqual(links("@shop/element/parts/render", {"exports": {"./parts/*": "./src/dom/*.ts"}}), ["render.ts"])
+        self.assertEqual(links("@shop/element", {"exports": {"import": "./src/dom/render.ts"}}), ["render.ts"])
+        self.assertEqual(links("@shop/element/src/dom/render", {"exports": {"./view": "./src/none.ts"}}), ["render.ts"], "적지 않은 경로는 폴더에서 찾는다")
+        self.assertEqual(links("@shop/element/view", {"exports": {"./view": None, ".": 1}}), [], "없으면 다른 폴더에서 고르지 않는다")
+        for name in ("tsconfig.json", "tsconfig.base.json"):
+            paths = '{"compilerOptions": {"lib": ["dom"], "paths": {"dom": ["packages/element/src/dom/render.ts"], "@draw/*": ["packages/element/src/dom/*.ts"]}}}'
+            for line in ("dom", "@draw/render"):
+                self.assertEqual(links(line, {}, **{name: paths}), ["render.ts"], (name, line))
+
     def test_own_names_hide_far_classes(self):
         node = {"code-manager.json": '{"roots": ["src"]}', "src/a/node.ts": "// @class Node: 그림 조각\nexport interface Node { id: string }\n"}
         native = {"code-manager.json": node["code-manager.json"], "src/a/node.h": "// @class Node: 그림 조각\nstruct Node { int id; };\n"}
