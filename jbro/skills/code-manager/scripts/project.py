@@ -13,6 +13,7 @@ from languages import language_of
 from links import connect
 from merge import merge
 from modules import MODULE_FILE, blank, flows_of, module_of, name_modules
+from packages import packages_of
 from words import folder_of, last, parts, plain
 
 # @var SETTINGS: 설정 파일 이름
@@ -221,7 +222,7 @@ class _Loader:
                 self.problems.append({"code": "header", "key": f"header:{file}:{one['name']}", "file": file, "line": one["line"],
                                       "message": one["message"], "fix": one["fix"]})
             for unit in read.units:
-                unit.module = read.module
+                unit.module, unit.lang = read.module, lang.id
                 self.units.append(unit)
             self.stray.extend((member, span, read) for member, span in read.stray)
         for folder, count in lost.items():
@@ -238,6 +239,13 @@ class _Loader:
             return {}
         after = re.split(r"^\[autoload\]$", self.text("project.godot") or "", flags=re.M)
         return dict(re.findall(r'^(\w+)="\*?res://(.+?)"', re.split(r"^\[", after[1], flags=re.M)[0], re.M)) if len(after) > 1 else {}
+
+    def packages(self):
+        """자바스크립트가 이름으로 부르는 폴더"""
+        def text_of(name):
+            return self.text(name) if os.path.isfile(os.path.join(self.root, name)) else None
+
+        return packages_of([file for file, read in self.reads.items() if read.lang.imports == "script"], text_of)
 
 
 # @func load: 프로젝트를 읽어 모듈, 클래스, 연결, 흐름을 담아 돌려준다. 규격에 어긋난 헤더는 problems에 모은다
@@ -259,7 +267,7 @@ def load(folder, config=None, roots=None, extra=(), fill=None):
         unit.purpose, unit.avoids, unit.about = parts(unit.purpose), parts(unit.avoids), parts(unit.about)
         for one in unit.members:
             one.comment = parts(one.comment)
-    links, unresolved = connect(units, loader.reads, config["roots"], loader.autoloads())
+    links, unresolved = connect(units, loader.reads, config["roots"], loader.autoloads(), loader.packages())
     flows = flows_of(config["flows"], loader.flow_text, loader.problems)
     # 어느 쪽이든 모듈 사이의 화살표가 그대로면 못 가려도 된다.
     homes, near = {one.id: one.module for one in units}, {one.id: {one.module} for one in units}

@@ -4,6 +4,7 @@ import posixpath
 import re
 from collections import defaultdict
 
+from names import imported_names, needs_import, own_names
 from words import bare, folder_of, last
 
 _WORD = re.compile(r"(?:[^\W\d]|\$)[\w$]*")
@@ -23,6 +24,8 @@ _TAILS = ("", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs", ".py", ".lua", ".dar
 # 불러오는 문장이 따로 있는 언어는 그 문장에 있는 경로만 본다. 나머지는 경로처럼 생긴 문자열을 모두 본다.
 _BEFORE_PATH = {"script": re.compile(r"(?:\b(?:from|import)|\b(?:require|import|URL|Worker|importScripts)\s*\()\s*\Z"),
                 "include": re.compile(r"^[ \t]*#[ \t]*include[ \t]*\Z", re.M)}
+# 이 문장에 폴더 없이 적은 것은 `chart.js` 같은 설치한 패키지의 이름이다.
+_BEFORE_NAME = re.compile(r"(?:\b(?:from|import)|\b(?:require|import)\s*\()\s*\Z")
 _INCLUDE = re.compile(r"^[ \t]*#[ \t]*include[ \t]*<([^>\n]+)>", re.M)
 _FROM = re.compile(r"(?:^|[;:])[ \t]*from[ \t]+(\.*)([\w.]*)[ \t]+import[ \t]+(\([^)]*\)|(?:[^\n\\;]|\\\n)*)", re.M)
 _IMPORT = re.compile(r"(?:^|[;:])[ \t]*import[ \t]+([^\n;]+)", re.M)
@@ -31,10 +34,12 @@ _IMPORT = re.compile(r"(?:^|[;:])[ \t]*import[ \t]+([^\n;]+)", re.M)
 class _Finder:
     """경로로 파일을 찾는다. 가까운 곳부터 보고, 없으면 끝이 같은 파일이 하나일 때만 고른다"""
 
-    def __init__(self, files, roots):
-        self.files, self.roots, self.by_name, self.known = set(files), roots, defaultdict(list), {}
+    def __init__(self, files, roots, packages):
+        self.files, self.roots, self.packages, self.by_name, self.known = set(files), roots, packages, defaultdict(list), {}
         for file in files:
             self.by_name[posixpath.basename(file)].append(file)
+        steps = [one.split("/") for one in {folder_of(file) for file in files}]
+        self.folders = {"/".join(one[start:stop]) for one in steps for start in range(len(one)) for stop in range(start + 1, len(one) + 1)}
 
     def find(self, here, words, is_module=False):
         key = here, words, is_module
@@ -49,7 +54,21 @@ class _Finder:
             return [words]
         return [words, re.sub(r"\.([mc]?)jsx?\Z", r".\1ts", words), re.sub(r"\.[mc]?jsx?\Z", ".tsx", words)]
 
+    def in_package(self, name, rest):
+        """이름으로 부른 폴더 안에서 찾는다"""
+        for folder, entries in self.packages[name]:
+            tries = [posixpath.normpath(f"{folder}/{one}{tail}") for one in self.swap(rest or ".") for tail in _TAILS]
+            for full in tries if rest else [*entries, *tries]:
+                if full in self.files:
+                    return full
+        return None
+
     def look(self, here, words, is_module):
+        steps = words.split("/")
+        for count in range(len(steps), 0, -1) if self.packages else ():
+            name = "/".join(steps[:count])
+            if name in self.packages:
+                return self.in_package(name, "/".join(steps[count:]))
         is_near = bool(re.match(r"\.\.?(?:/|\Z)", words))
         tries = [one + tail for one in self.swap(words) for tail in _TAILS]
         for base in [here] if is_near else ["", *self.roots] if words.startswith("/") else [here, "", *self.roots]:
@@ -60,7 +79,8 @@ class _Finder:
         if is_near or not is_module and not re.search(r"/|\.[a-z]+\Z", words, re.I):
             return None
         # 앞쪽 폴더를 모르는 경로. 끝이 같은 파일이 여럿이면 폴더가 가장 많이 겹치는 것을 고르고, 그래도 여럿이면 버린다.
-        clean = re.sub(r"\A(?:[@~][\w-]*)?/", "", words)
+        # `@이름/파일`은 설치한 패키지일 수 있어서, 이름이 같은 폴더에 있는 파일만 고른다.
+        clean = re.sub(r"\A[@~]?/|\A[@~]", "", words)
         ends = ["/" + one + tail for one in self.swap(clean) for tail in _TAILS]
         hits = list(dict.fromkeys(file for one in ends for file in self.by_name.get(posixpath.basename(one), ()) if ("/" + file).endswith(one)))
         if len(hits) < 2:
@@ -88,12 +108,15 @@ def _paths_of(read, finder):
             found.setdefault(target, at)
 
     before = _BEFORE_PATH.get(imports)
+    is_named = _BEFORE_NAME if imports == "script" else re.compile(r"(?!)")
     for start, stop, _ in read.strings if imports != "python" else ():
         if stop - start > 300 or before and not before.search(read.code[max(0, start - 40):start]):
             continue
         words = re.sub(r"\A[^\"'`<\[(]*[\"'`<\[(]+|[\"'`>\])]+\Z", "", read.text[start:stop])
         words = re.sub(r"\Ares://", "/", words).replace("\\", "/")
-        if re.fullmatch(r"[\w@.~/ -]+", words) and re.search(r"[/.]", words):
+        if re.fullmatch(r"[\w@.~/ -]+", words) and (re.search(r"[/.]", words) or words in finder.packages):
+            if is_named.search(read.code[max(0, start - 40):start]) and not re.search(r"/|\A\.", words) and words not in finder.packages:
+                continue
             add(finder.find(here, words) or imports == "include" and finder.find(here, re.sub(r"\A(?:\.\.?/)+", "", words)), start)
     if imports == "include":
         for hit in _INCLUDE.finditer(read.code):
@@ -129,7 +152,7 @@ def _python_paths(code, here, finder):
 class _Linker:
     """파일마다 코드를 훑어 연결을 모은다"""
 
-    def __init__(self, units, reads, roots, autoloads):
+    def __init__(self, units, reads, roots, autoloads, packages):
         self.units, self.reads, self.links, self.unresolved = units, reads, [], []
         self.by_file, self.by_name, self.extensions = defaultdict(list), defaultdict(list), defaultdict(list)
         for unit in units:
@@ -152,7 +175,9 @@ class _Linker:
                 own = _SPACE.search(read.code)
                 self.spaces[file] = own[1] if own else "", set(_USING.findall(read.code))
                 self.shared.update(_USING_EVERYWHERE.findall(read.code))
-        self.finder = _Finder(list(reads), roots)
+        # 불러오지 않아도 어디서나 이름이 보이는 자바스크립트
+        self.everywhere = {file for file, read in reads.items() if read.lang.imports == "script" and not needs_import(read)}
+        self.finder = _Finder(list(reads), roots, packages)
 
     def add(self, unit, other, at):
         if unit is not other:
@@ -170,6 +195,23 @@ class _Linker:
         own, uses = self.spaces[self.file]
         return own == there or own.startswith(there + ".") or any(name in uses or name in self.shared for name in (there, f"{there}.{last(one.name)}"))
 
+    def is_ours(self, words, here):
+        """불러오는 곳이 이 프로젝트 안인지. 못 찾았어도 상대 경로면 안이다"""
+        if self.read.lang.imports == "python":
+            path = words.replace(".", "/")
+            return words.startswith(".") or path in self.finder.folders or bool(self.finder.find(here, path, True))
+        if words[0] in "./~" or words.startswith("@/") or any(words == name or words.startswith(name + "/") for name in self.finder.packages):
+            return True
+        # 외부 패키지를 프로젝트 안에 넣어 두고 쓰면 이름이 같은 폴더가 있다.
+        return words.lstrip("@") in self.finder.folders or "/" in words and bool(self.finder.find(here, words))
+
+    def is_known(self, one, name):
+        """이 파일에서 그 이름을 쓸 수 있는지. 불러오는 문장이 꼭 있어야 하는 언어만 가린다"""
+        if self.imported is not None:
+            return name in self.imported or "*" in self.imported or one.file in self.everywhere and self.read.lang.imports == "script"
+        # C++과 C#에서는 다른 언어의 클래스를 이름으로 부르지 못한다.
+        return self.read.lang.id not in ("cpp", "csharp") or self.reads[one.file].lang.id == self.read.lang.id
+
     def visit(self, file, read):
         mine = self.by_file.get(file)
         if not mine:
@@ -182,6 +224,11 @@ class _Linker:
         for unit in dict.fromkeys(unit for path in paths for unit in self.by_file.get(path, ()) if unit.kind == "file"):
             for name in dict.fromkeys(last(one.name) for one in unit.members):
                 self.near_members[name].append(unit)
+        self.own, self.imported = own_names(read), None
+        if needs_import(read):
+            self.imported = imported_names(read, lambda words: self.is_ours(words, folder_of(file)))
+            # 함수 안에서만 만든 이름일 수 있다. 불러온 이름이면 불러온 쪽으로 본다.
+            self.own -= self.imported
         self.properties = None
         if read.lang.id == "csharp":
             self.properties = {hit[2] for hit in _PROPERTY.finditer(read.code) if hit[1] not in _NOT_TYPE and hit[1] != hit[2]}
@@ -245,8 +292,12 @@ class _Linker:
 
     def is_usable(self, one, code, before, is_after_dot, lead):
         """그 자리에서 이 클래스를 부른 것으로 봐도 되는지"""
+        if not is_after_dot and one.file != self.file and last(one.name) in self.own:
+            return False
         if one in self.near:
             return True
+        if one.file != self.file and not self.is_known(one, lead if is_after_dot else last(one.name)):
+            return False
         name, is_inner = bare(one.name), one.kind == "class" and "." in bare(one.name)
         if not is_after_dot:
             return self.sees(one) and (not is_inner or one.file == self.file)
@@ -274,8 +325,9 @@ class _Linker:
 # @func connect: 모든 연결을 찾아 (연결, 못 가린 연결)로 돌려준다. 못 가린 연결은 이름이 겹친 것이다
 # @param reads: 파일마다 읽은 결과
 # @param autoloads: 이름만으로 부를 수 있는 파일. 고도의 자동 로드다
-def connect(units, reads, roots=(), autoloads=None):
-    linker = _Linker(units, reads, roots, autoloads or {})
+# @param packages: 경로 대신 이름으로 부르는 폴더. packages_of가 찾은 것이다
+def connect(units, reads, roots=(), autoloads=None, packages=None):
+    linker = _Linker(units, reads, roots, autoloads or {}, packages or {})
     for file, read in reads.items():
         linker.visit(file, read)
     return linker.links, linker.unresolved

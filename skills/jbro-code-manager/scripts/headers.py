@@ -82,6 +82,7 @@ class Unit:
     is_there: bool = True  # @var is_there: 바로 아래 코드에 이 이름이 있는지
     head: Head = Head("", "")  # @var head: 바로 아래 선언
     module: str = ""  # @var module: 속한 모듈의 id
+    lang: str = ""  # @var lang: 언어의 id
     id: str = ""  # @var id: 프로젝트에서 겹치지 않는 이름
     files: list = field(default_factory=list)  # @var files: 나눠 적은 파일 전부
     lines: int = 0  # @var lines: 주석과 빈 줄을 뺀 줄 수
