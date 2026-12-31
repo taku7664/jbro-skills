@@ -9,8 +9,7 @@ const routes = {
   'jbro-code-manager': ['design.md','adopt.md','comments.md','check.md','enforce.md','languages.md','scripts/code_manager.py'],
   'jbro-blog': ['principles.md','workflow.md','topics.md','research.md','article-types.md','writing-style.md',
     'visuals.md','html.md','tistory.md','seo.md','review.md','delivery.md','scripts/blog.js'],
-  'jbro-plan': ['principles.md','questions.md','plan.md','handoff.md','acceptance.md','failure-modes.md',
-    'workflow.md','phase-review.md','mutation.md','coverage.md','templates/PLAN.md','templates/phase.md','templates/RESEARCH.md'],
+  'jbro-plan': ['principles.md','decide.md','split.md','run.md','templates/plan.md','templates/phase.md'],
   'jbro-reference': ['research.md','compare.md','templates/compare.html'],
   'jbro-harness': ['discover.md','structure.md','quality.md','propose.md','refactor.md','compose.md','simulate.md','requirements.md','coverage.md','blind-spots.md','evidence.md','plan.md','maintain.md','observe.md','scripts/project.js'],
 };
@@ -87,8 +86,8 @@ function check(files, warnings = []) {
       for (const f of routes[p.startsWith('jbro/') ? 'jbro-'+name : name] || [])
         expect(refs.includes(f.includes('/') ? f : 'references/'+f),p,'작업 경로 누락 '+f);
     }
-    if (/^(?:skills\/jbro-plan|jbro\/skills\/plan)\/references\/(?:handoff|plan|workflow|acceptance)\.md$/.test(p))
-      expect(links(s).includes('questions.md'),p,'질문 판단 경로 누락');
+    if (/^(?:skills\/jbro-plan|jbro\/skills\/plan)\/references\/(?:split|run)\.md$/.test(p))
+      expect(links(s).some(l=>l.split('#')[0]==='decide.md'),p,'질문 판단 경로 누락');
     for (const l of links(s)) {
       if (/^https:\/\//.test(l)) continue;
       const resolved = path.normalize(path.join(path.dirname(p),l.split('#')[0]));

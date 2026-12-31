@@ -10,9 +10,9 @@ const claudeVersion=(p,s)=>p.endsWith('/SKILL.md') ? s.replace(/^name: jbro-/m,'
 const planSource='skills/jbro-plan/references/principles.md';
 function renderPlan(readme,source){
   const [heading,blank,...items]=(source||'').trim().split(/\r?\n/);
-  if(heading!=='# PLAN 설계 철학'||blank!==''||items.length!==7||
+  if(heading!=='# PLAN 설계 철학'||blank!==''||items.length!==8||
     items.some((line,i)=>!line.startsWith((i+1)+'. **')||!/\*\*[^*]+\*\* \S/.test(line))||
-    new Set(items.map(line=>line.split('**')[1])).size!==7)throw Error('PLAN 설계 철학 원문 확인 필요');
+    new Set(items.map(line=>line.split('**')[1])).size!==8)throw Error('PLAN 설계 철학 원문 확인 필요');
   const section=/^## PLAN 설계 철학\r?\n\r?\n(?:\d+\. [^\n]*\n)+/m;
   if(readme.match(/^## PLAN 설계 철학$/gm)?.length!==1||!section.test(readme))
     throw Error('README의 PLAN 철학 절 확인 필요');
