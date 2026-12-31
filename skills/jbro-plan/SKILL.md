@@ -1,21 +1,17 @@
 ---
 name: jbro-plan
-description: /jbro:plan 또는 아이디어를 구체화하고 대안과 작업 순서를 정할 때 사용합니다. 요청에 따라 PLAN.md와 단계별 실행 문서를 작성하고, 검수 결과를 갱신하거나 이전 계획을 이어 갑니다.
+description: /jbro:plan 또는 할 일을 어떻게 풀지 정하고 단계로 나눌 때 사용합니다. 요청하면 PLAN.md와 단계별 문서를 만들고, 만들어 둔 계획을 한 단계씩 이어 갑니다.
 ---
 
-# 아이디어에서 계획까지
+# 단계로 나누는 계획
 
 ## 공통 원칙
 
-한 문장으로도 시작합니다. [설계 철학](references/principles.md)을 먼저 읽고, 요청한 결과에 필요한 절차만 따릅니다. 답변 전 일곱 원칙을 대조하되 사용자에게는 결정에 필요한 내용만 전달합니다. 철학만 물으면 원문만 확인하고, 원문이 없으면 추측하지 않습니다.
+일을 단계로 나누고, 지금 단계에 필요한 것만 읽습니다. 아래에서 지금 할 일 하나를 골라 그 문서만 엽니다. 다음 일로 넘어갈 때 다음 문서를 엽니다. 요청한 데까지만 하고, 계획을 부탁받았다고 실행하지 않습니다.
 
 ## 작업 선택
 
-- 조사 전과 재개 시 숨은 가정부터 찾습니다. 미정인 조건은 [질문 기준](references/questions.md)으로 판단하고 답변 전에 빠뜨린 결정과 불필요한 질문을 확인합니다.
-- 새 계획은 [조사 범위와 종료점](references/handoff.md)을 확인하고, 조사 생략 요청이 없으면 jbro-reference를 호출합니다.
-- [요구사항과 대안](references/plan.md)을 검토하고 기본 계획은 채팅으로 전달합니다.
-- 여러 조건이 있거나 검증 도구를 계획하면 [요구사항별 반례 도출](references/failure-modes.md)을 먼저 합니다.
-- 완료 기준을 정할 때 [성공·실패 사례와 검수 범위](references/acceptance.md)를 구분합니다.
-- 문서 작성·갱신·재개는 [실행 절차](references/workflow.md)를 따릅니다. 기존 결정과 유효한 근거를 재사용합니다.
-- 문서가 필요하면 [전체 계획](templates/PLAN.md), [단계](templates/phase.md), [조사 기록](templates/RESEARCH.md) 중 필요한 양식만 씁니다.
-- 단계 완료를 검토할 때 [인수와 철회](references/phase-review.md)를 확인합니다. 고위험 작업은 [검수 범위](references/coverage.md), 검증 도구는 [결함 주입](references/mutation.md)을 대조합니다.
+- 계획을 세워 달라고 하면 [방향 정하기](references/decide.md)를 따르고 채팅으로 답합니다.
+- 문서나 단계별 파일로 달라고 하면 [단계로 나누기](references/split.md)를 따릅니다. 양식은 [전체 계획](templates/plan.md)과 [단계](templates/phase.md) 두 가지입니다.
+- 만들어 둔 계획을 실행하거나 이어 가거나 고칠 때는 [한 단계씩 하기](references/run.md)를 따릅니다.
+- 이 스킬의 철학을 물으면 [설계 철학](references/principles.md) 원문으로 답합니다.
