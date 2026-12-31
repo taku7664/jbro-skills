@@ -3,6 +3,7 @@
 import html
 import json
 import os
+import posixpath
 import re
 import subprocess
 import unittest
@@ -224,6 +225,70 @@ class StructureTest(ShopTest):
         self.assertTrue(any(one["from"] == "Lamp" and one["name"] == "Book" for one in project.unresolved))
         ran = run("check", root, "--all")
         self.assertRegex(ran.stdout + ran.stderr, r"못 가린 연결: Lamp\.선언의 Book\. 이 중 하나다: \w+/Book, \w+/Book")
+
+    def test_package_names_are_not_paths(self):
+        web, ide = "src/web/page.ts", "src/editors/diagram.ts"
+
+        def links(line, **changes):
+            files = {"code-manager.json": '{"roots": ["src", "packages"]}', ide: "// @file diagram.ts: 편집기\n// @func open: 연다\nexport function open() {}\n",
+                     "packages/diagram/src/index.ts": "// @file index.ts: 그림\n// @func draw: 그린다\nexport function draw() {}\n",
+                     web: f"// @file page.ts: 화면\n{line}\n// @func go: 연다\nexport const go = () => 1;\n"}
+            files.update({name.replace("__", "/") + ".json": text for name, text in changes.items()})
+            return [one["to"] for one in load(self.shop(files)).links]
+
+        name = {"packages__diagram__package": '{"name": "@shop/diagram"}'}
+        self.assertEqual(links("import '@shop/diagram';"), [], "설치한 패키지다")
+        self.assertEqual(links("import '@shop/diagram';", **name), ["index.ts"], "이 프로젝트의 패키지다")
+        self.assertEqual(links("import '@shop/diagram/src/index';", **name), ["index.ts"])
+        self.assertEqual(links("import '@shop/diagram/editors/diagram';", **name), [], "그 패키지에 없는 파일이다")
+        self.assertEqual(links("import '@/editors/diagram';"), ["diagram.ts"])
+        self.assertEqual(links("import '@editors/diagram';"), ["diagram.ts"], "이름이 같은 폴더가 있다")
+        self.assertEqual(links("import '@ide/diagram';", tsconfig='{\n  // 줄인 이름\n  "compilerOptions": {"baseUrl": "./src", "paths": {"@ide/*": ["editors/*"],}}\n}'), ["diagram.ts"])
+        self.assertEqual(links("import '@shop/diagram';", packages__diagram__package="{"), [], "깨진 설정은 넘어간다")
+
+    def test_own_names_hide_far_classes(self):
+        node = {"code-manager.json": '{"roots": ["src"]}', "src/a/node.ts": "// @class Node: 그림 조각\nexport interface Node { id: string }\n"}
+        native = {"code-manager.json": node["code-manager.json"], "src/a/node.h": "// @class Node: 그림 조각\nstruct Node { int id; };\n"}
+
+        def links(*rows, name="src/b/use.ts", mark="//"):
+            files = native if name.endswith(".h") else node
+            return [one["to"] for one in load(self.shop({**files, name: _lines(f"{mark} @file {name[6:]}: 쓴다", *rows)})).links]
+
+        for row in ("interface Node { x: number }", "type Node = { x: number };", "type Node<T> = T[];", "class Node extends Base {}", "enum Node { A }"):
+            self.assertEqual(links(row, "let one: Node;"), [], row)
+        for row in ("import { Node } from './far';", "import type { Node } from './far';", "import {\n  type Node,\n} from './far';", "let node = 1;", "export const { Node } = await load(1);", "export const { Node } = await import(`${root}/node.ts`);"):
+            self.assertEqual(links(row, "let one: Node;"), ["Node"], row)
+        self.assertEqual(links("import { Node } from '../a/node';", "function f() { type Node = 1; }", "let one: Node;"), ["Node"], "이름을 불러왔다")
+        self.assertEqual(links("struct Node;", "Node* one;", name="src/b/use.h"), ["Node"], "이름만 알리는 선언이다")
+        self.assertEqual(links("template <> struct Node<int> { int x; };", name="src/b/use.h"), ["Node"], "있던 틀에 경우를 더한 것이다")
+        self.assertEqual(links("struct Node { int x; };", "Node one;", name="src/b/use.h"), [])
+        self.assertEqual(links("class Node:", "    pass", "one = Node()", name="src/b/use.py", mark="#"), [])
+
+    def test_only_imported_names_are_visible(self):
+        def links(files, name, *rows):
+            mark = "#" if name.endswith(".py") else "//"
+            made = {"code-manager.json": '{"roots": ["src"]}', **files, name: _lines(f"{mark} @file {posixpath.basename(name)}: 쓴다", *rows)}
+            return [one["to"] for one in load(self.shop(made)).links]
+
+        node = {"src/a/node.ts": "// @class Node: 그림 조각\nexport class Node {}\n"}
+        for wanted, row, why in (([], "export let one: Node;", "브라우저에 있는 이름이다"), ([], "import { Node } from 'graph';\nlet one: Node;", "설치한 패키지에서 불러왔다"),
+                                 ([], "import { Node } from '@shop/node';\nlet one: Node;", "설치한 패키지에서 불러왔다"), (["Node"], "import { Node } from '../a';\nlet one: Node;", "폴더에서 불러왔다"),
+                                 (["Node"], "export { Node } from '../a/index';", "다시 내보냈다")):
+            self.assertEqual(links(node, "src/b/use.ts", row), wanted, why)
+        self.assertEqual(links({"src/vendor/graph/build/core.js": "// @class Node: 점\nexport class Node {}\n"}, "src/use.js", "import { Node } from 'graph';", "new Node();"), ["Node"], "프로젝트에 넣어 둔 패키지다")
+        self.assertEqual(links({"src/a/node.js": "// @class Node: 점\nclass Node {}\n"}, "src/use.js", "new Node();"), ["Node"], "불러오는 문장이 없는 옛 방식이다")
+        self.assertEqual(links({"src/chart.js": "// @file chart.js: 그린다\n// @func draw: 그린다\nexport function draw() {}\n"}, "src/use.js", "import { draw } from 'chart.js';", "draw();"), [], "패키지 이름이다")
+        path = {"src/a/path.js": "// @class Path: 길\nexport class Path {}\n", "src/a/road.py": "# @class Road: 길\nclass Road:\n    pass\n"}
+        self.assertEqual(links(path, "src/use.py", "from pathlib import Path", "one = Path()"), [], "다른 언어의 이름이다")
+        self.assertEqual(links(path, "src/use.py", "one = Road()"), [], "불러오지 않았다")
+        for row in ("from a import Road", "from src.a.road import *", "from .a import Road"):
+            self.assertEqual(links(path, "src/use.py", row, "one = Road()"), ["Road"], row)
+
+    def test_name_only_header_does_not_join_different_classes(self):
+        files = {"code-manager.json": '{"roots": ["src"]}', "src/a/_module.md": _lines("@module 그림: 그린다", "하지 않는 일: 저장하지 않는다"),
+                 "src/b/_module.md": _lines("@module 목록: 센다", "하지 않는 일: 그리지 않는다"),
+                 "src/a/node.ts": "// @class Node: 그림 조각\nexport interface Node {}\n", "src/b/node.ts": "// @class Node\ninterface Node {}\n"}
+        self.assertEqual(self.codes(self.shop(files), checkers=no_checker), ["header src/b/node.ts:class:Node"])
 
     def test_csharp_links_only_visible_classes(self):
         def links(line, using="using Shop.Log;\n"):

@@ -4,6 +4,9 @@ from collections import Counter
 
 from words import bare, folder_of, last
 
+# 클래스 하나를 여러 파일에 나눠 적지 않는 언어
+_WHOLE = frozenset(("python", "javascript", "typescript", "gdscript"))
+
 
 def _stem(file):
     return posixpath.basename(file).split(".")[0]
@@ -49,6 +52,11 @@ def merge(units, stray, problems):
 
 def _join_name_only(full, unit, problems):
     to = _nearest(full, unit.name, unit.kind, unit.file, unit.module)
+    if to and unit.kind == "class" and to.file != unit.file and unit.is_there and unit.lang in _WHOLE:
+        problems.append(_wrong(unit.file, unit.line, f"{unit.kind}:{unit.name}", f"@{unit.kind} {unit.name}에 이름만 적혀 있어서 {to.file}의 것과 같은 것인지 모른다",
+                               "이름만 같고 다른 것이면 설명을 적거나, 안에서만 쓰는 것이면 헤더를 지운다"))
+        full.append(unit)
+        return
     if to:
         to.members.extend(unit.members)
         to.spans.extend(unit.spans)
