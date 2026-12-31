@@ -1,11 +1,10 @@
 const DATA = JSON.parse(document.getElementById('data').textContent);
 const pages = new Map([...document.querySelectorAll('.page')].map(page => [page.dataset.key, page]));
 const members = new Map([...document.querySelectorAll('.member')].map(member => [member.dataset.key, member]));
-const names = new Map(DATA.index.filter(one => one[2] === '클래스').map(one => [one[0].split('.').at(-1), one[1]]));
 const tree = document.getElementById('tree'), search = document.getElementById('search'), found = document.getElementById('found');
 const map = document.querySelector('.map'), svg = map.querySelector('.arrows');
 
-// 한 번에 한 장. 주소가 어디인지 정한다: #m/모듈, #c/클래스, #c/클래스/메서드
+// 한 번에 한 장. 주소가 어디인지 정한다: #m/모듈, #c/클래스, #c/클래스/함수
 const heights = new Map();
 let shown = null, isNew = false;
 
@@ -49,28 +48,6 @@ document.addEventListener('click', event => {
   if ((location.hash || '#') === link.getAttribute('href')) { event.preventDefault(); show(); }
 });
 
-// 코드는 펼칠 때 색을 입힌다.
-const SIGNS = new RegExp(`(${DATA.highlight.text})|(${DATA.highlight.comment})|\\b(${DATA.highlight.words})\\b|\\b(\\d[\\w.]*)|([\\p{L}_][\\p{L}\\p{N}_]*)`, 'gu');
-document.addEventListener('toggle', event => {
-  const pre = event.target.querySelector?.(':scope > pre');
-  if (!pre || pre.dataset.done) return;
-  pre.dataset.done = 'yes';
-  const code = pre.textContent, pieces = [];
-  let at = 0;
-  for (const hit of code.matchAll(SIGNS)) {
-    const [all, text, comment, word, number, name] = hit;
-    if (name && !names.has(name)) continue;
-    pieces.push(code.slice(at, hit.index));
-    const piece = document.createElement(name ? 'a' : 'span');
-    if (name) piece.href = '#' + encodeURI(names.get(name));
-    else piece.className = text ? 's' : comment ? 'c' : word ? 'k' : 'd';
-    piece.textContent = all;
-    pieces.push(piece);
-    at = hit.index + all.length;
-  }
-  pre.replaceChildren(...pieces, code.slice(at));
-}, true);
-
 // 이름이나 설명에 나오는 말로 찾는다. 이름이 맞는 것을 먼저 보여 준다.
 function look() {
   const wanted = search.value.trim().toLowerCase();
@@ -80,7 +57,7 @@ function look() {
   const rank = ([name, , kind, words]) => {
     const low = name.toLowerCase(), at = low.indexOf(wanted);
     const how = low === wanted ? 0 : at === 0 ? 1 : at > 0 ? 2 : words.toLowerCase().includes(wanted) ? 3 : 9;
-    return how * 10 + (kind === '모듈' ? 0 : kind === '클래스' ? 1 : name.startsWith('_') ? 6 : 2);
+    return how * 10 + (kind === '모듈' ? 0 : kind === '클래스' || kind === '파일' ? 1 : name.startsWith('_') ? 6 : 2);
   };
   const hits = DATA.index.map(one => [rank(one), one]).filter(([much]) => much < 90).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
   found.replaceChildren(...hits.slice(0, 40).map(([name, where, kind, words, owner]) => {
