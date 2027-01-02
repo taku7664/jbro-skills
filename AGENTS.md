@@ -2,7 +2,7 @@
 ## 프로젝트 작업 선택
 요청한 범위와 원본을 보존한다. 해당 행동과 현재 단계만 열고, 참고 링크는 필요한 때만 확인한다.
 공통 기준 — [작업 범위](.jbro-harness/boundary.md)
-- [스킬·코드 수정](.jbro-harness/change.md) — 변경과 검증 결과
+- [스킬·코드 수정](.jbro-harness/change.md) — main 푸시 확인
 - [커밋](.jbro-harness/commit.md) — 커밋 확인
 - [PR 초안](.jbro-harness/draft.md) — 초안에서 종료
 - [PR 초안](.jbro-harness/draft.md) → [PR 게시](.jbro-harness/publish.md) — PR 링크 확인

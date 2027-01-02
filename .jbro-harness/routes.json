@@ -84,7 +84,7 @@
         "스킬 수정",
         "코드 수정"
       ],
-      "stop": "변경과 검증 결과",
+      "stop": "main 푸시 확인",
       "actions": [
         "change"
       ]
@@ -141,12 +141,12 @@
       ]
     }
   ],
-  "entry": "4a9465fc72af5ca25d3948925bb8c47c60361c2d3c0b5686f895c30fcc4eaa4e",
+  "entry": "e247120394daffb63a6bd26324607c7407ac81e0d6c81e9fdbfb04e69c698530",
   "revisions": {
-    ".jbro-harness/boundary.md": "0513f86d3c72d38460768842edce2c4d93933ce600d0169faaee56178a666150",
+    ".jbro-harness/boundary.md": "5371e00459084de9633cfb73202cdd25d99099e497fef40404927be10ff92b38",
     ".jbro-harness/security.md": "bdd6fc3bdebe26490334b4909057cda46c463381af3727fd54909c65dff3408a",
     ".jbro-harness/briefing.md": "15b4161ab447dd72da6c31c3505b0b72c950a15d433e84c0ea8d628b140c606e",
-    ".jbro-harness/change.md": "3ac7b230d59a2415dcb4acfef97e0043a53accb78369b3119e54a8a9eae595a1",
+    ".jbro-harness/change.md": "5b9fc489053ea5f203cfe7a5fcb42bf99629501cc1f7a7a6ac72873f2bbd4431",
     ".jbro-harness/commit.md": "428c99999ab1ef08d6ee58f4299bde818b9f6d330a611af9c1c681391816426b",
     ".github/pull_request_template.md": "0f6a218b14c8ea47571b329ceb07741bc9978997d9bb76ec78dea55c6b9f9d63",
     ".jbro-harness/draft.md": "9f76bdacaaa73eaca926290657a4fb7ad4a57f0cc93c634896adc2f5aaea5ef9",

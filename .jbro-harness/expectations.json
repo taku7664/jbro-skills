@@ -14,7 +14,7 @@
       "sequence": [
         "change"
       ],
-      "stop": "변경과 검증 결과"
+      "stop": "main 푸시 확인"
     }
   },
   {
@@ -32,7 +32,7 @@
       "sequence": [
         "change"
       ],
-      "stop": "변경과 검증 결과"
+      "stop": "main 푸시 확인"
     }
   },
   {
