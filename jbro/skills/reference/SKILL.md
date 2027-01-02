@@ -13,3 +13,4 @@ description: /jbro:reference 또는 결정을 위해 구현 사례, 발표, 논�
 
 - 먼저 [조사 깊이와 종료 기준](references/research.md)에 따라 필요한 원문과 출처를 확인합니다.
 - 판단에 맞는 [비교 형식과 시각 자료](references/compare.md)를 고릅니다. 여러 화면을 비교할 때는 [HTML 양식](templates/compare.html)을 활용합니다.
+- Codex에서 영상 자료를 찾거나 근거로 쓸 때는 [영상 자료 조사](references/video.md)에 따라 jbro-youtube로 영상을 받고 video-understanding으로 분석합니다.

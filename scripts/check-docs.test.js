@@ -30,6 +30,8 @@ for (const [name, file, change, expected] of [
   ['PLAN 철학 중복','README.md',s=>s+'\n## PLAN 설계 철학\n',/PLAN 설계 철학/],
   ['검수 근거 대조 경로 누락',skill,s=>s.replaceAll('evidence.md','simulate.md'),/작업 경로 누락/],
   ['독립 검토 경로 누락','skills/jbro-harness/SKILL.md',s=>s.replace('blind-spots.md','plan.md'),/작업 경로 누락/],
+  ['조사 스킬의 영상 자료 경로 누락','skills/jbro-reference/SKILL.md',s=>s.replace('video.md','research.md'),/작업 경로 누락 video\.md/],
+  ['영상 분석 전 받은 구간의 시점 환산 누락','skills/jbro-reference/references/video.md',s=>s.replace('구간 시작 + 파일 안의 시점','파일 안의 시점'),/원본 시점 환산/],
   ['실행 계획 양식 불일치','jbro/skills/plan/templates/phase.md',s => s+'추가',/내용 불일치/],
   ['비교 화면 불일치','jbro/skills/reference/templates/compare.html',s => s+'추가',/내용 불일치/],
   ['계획 스킬의 외부 참조','jbro/skills/plan/references/decide.md',s => s+'\n[외부](../../../../README.md)',/배포 경계/],

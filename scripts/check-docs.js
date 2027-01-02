@@ -10,7 +10,8 @@ const routes = {
   'jbro-blog': ['principles.md','workflow.md','topics.md','research.md','article-types.md','writing-style.md',
     'visuals.md','html.md','tistory.md','seo.md','review.md','delivery.md','scripts/blog.js'],
   'jbro-plan': ['principles.md','decide.md','split.md','run.md','templates/plan.md','templates/phase.md'],
-  'jbro-reference': ['research.md','compare.md','templates/compare.html'],
+  'jbro-reference': ['research.md','compare.md','video.md','templates/compare.html'],
+  'jbro-youtube': ['setup.md','transcript.md','frames.md','media.md','scripts/extract.js'],
   'jbro-harness': ['discover.md','structure.md','quality.md','propose.md','refactor.md','compose.md','simulate.md','requirements.md','coverage.md','blind-spots.md','evidence.md','plan.md','maintain.md','observe.md','scripts/project.js'],
 };
 const detail = /--(?:body-file|apply|title|required|title-prefix|checklist)\b|(?:비밀값|민감정보|토큰|권한|방화벽|인증서)[^\n]*(?:한다|하라|말라|하세요|금지)[.。]?\s*$/im;
@@ -88,6 +89,8 @@ function check(files, warnings = []) {
     }
     if (/^(?:skills\/jbro-plan|jbro\/skills\/plan)\/references\/(?:split|run)\.md$/.test(p))
       expect(links(s).some(l=>l.split('#')[0]==='decide.md'),p,'질문 판단 경로 누락');
+    if (/^(?:skills\/jbro-reference|jbro\/skills\/reference)\/references\/video\.md$/.test(p))
+      expect(['jbro-youtube','video-understanding','구간 시작 + 파일 안의 시점'].every(t => s.includes(t)),p,'영상 저장·분석·원본 시점 환산 경로 확인');
     for (const l of links(s)) {
       if (/^https:\/\//.test(l)) continue;
       const resolved = path.normalize(path.join(path.dirname(p),l.split('#')[0]));
